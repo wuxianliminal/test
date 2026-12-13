@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>非人 NPC 抽取测试</title>
+  <style>
+    :root { color-scheme: dark; --bg:#11151e; --line:#354155; --text:#e8edf5; --muted:#a4afc0; --accent:#9ac7d4; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.65 "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
+    button, input { font: inherit; }
+    button, input {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: var(--text);
+      background: #151b26;
+    }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .topbar { border-bottom: 1px solid var(--line); }
+    .topbar-inner, main { width: min(980px, calc(100% - 28px)); margin: 0 auto; }
+    .topbar-inner { padding: 14px 0; }
+    h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    main { padding: 18px 0 48px; }
+    .controls { padding-bottom: 16px; }
+    .roll { min-height: 36px; padding: 6px 15px; border-color: var(--accent); }
+    .result { margin: 0 0 24px; padding: 2px 0 18px; border-bottom: 1px solid var(--line); }
+    .result-text { margin: 0; font-size: 16px; line-height: 1.9; }
+    .mind-details { margin-top: 12px; color: var(--muted); }
+    .mind-details p { margin: 4px 0; }
+    .mind-details strong { color: var(--text); }
+    .personality-panel { max-width: 420px; margin-top: 16px; }
+    .personality-summary { margin: 4px 0 0; color: var(--muted); }
+    .personality-chart { display: block; width: min(360px, 100%); height: auto; margin: 8px auto 0; }
+    .radar-grid { fill: none; stroke: var(--line); stroke-width: 1; }
+    .radar-axis { stroke: var(--line); }
+    .radar-area { fill: rgba(154, 199, 212, .24); stroke: var(--accent); stroke-width: 2; }
+    .radar-label { fill: var(--muted); font: 13px "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+    h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .browser { margin-top: 22px; }
+    .browser-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .search { width: min(280px, 100%); padding: 7px 9px; }
+    .axis-panel { border-bottom: 1px solid var(--line); }
+    .axis-panel > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+      cursor: pointer;
+      font-weight: 600;
+      list-style: none;
+    }
+    .axis-panel > summary::-webkit-details-marker { display: none; }
+    .axis-panel > summary::after { content: "+"; color: var(--muted); }
+    .axis-panel[open] > summary::after { content: "−"; }
+    .panel-content { padding: 0 0 12px; }
+    .field-row { margin: 0 0 9px; }
+    .field-label { display: block; color: var(--muted); font-size: 13px; }
+    .term-list { display: block; margin: 0; padding: 0; list-style: none; line-height: 2; }
+    .term { display: inline; margin-right: 12px; color: #d8dee8; overflow-wrap: anywhere; }
+    .term-count { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    [hidden] { display: none !important; }
+    @media (max-width: 680px) {
+      .topbar-inner, main { width: min(100% - 22px, 980px); }
+      .roll { width: 100%; }
+      .browser-head { align-items: stretch; flex-direction: column; }
+      .search { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>非人 NPC 抽取测试</h1>
+    </div>
+  </header>
+
+  <main>
+    <section class="controls" aria-label="抽取设置">
+      <button class="roll" id="roll" type="button">随机生成 / 重抽</button>
+    </section>
+
+    <section id="result" class="result" aria-live="polite">
+      <p class="result-text"></p>
+      <div id="mind-details" class="mind-details"></div>
+      <div id="personality-radar"></div>
+    </section>
+
+    <section class="browser">
+      <div class="browser-head">
+        <h2>词条列表</h2>
+        <input id="search" class="search" type="search" placeholder="搜索轴或词条" aria-label="搜索轴或词条">
+      </div>
+      <div id="axes"></div>
+    </section>
+  </main>
+
+  <script>
+    const EVENT_EMBED_MODE = new URLSearchParams(location.search).get("event-embed")==="1";
+    const RAW = {
+      body: `原木
+土壤
+粘土
+淤泥
+沙
+玻璃
+碎玻璃
+圆滑金属
+金属
+尖锐金属
+废弃金属
+锈蚀金属
+木材
+塑料
+岩石
+大理石
+矿石
+宝石
+晶体
+陶瓷
+丝线
+布料
+丝绸
+棉线
+硬质纤维
+破损纤维
+枯木
+热带植物
+花卉
+水生植物
+花卉
+干枯植物
+木偶风格
+木偶风格
+布偶风格
+布偶风格
+机关风格
+机关风格
+植物
+灌木
+藤蔓
+杂草
+荆棘
+水
+海水
+污水
+水
+冰
+气体
+熔质
+血液
+血肉
+血肉
+骨骼
+人体组织
+血肉
+肉食
+糕点
+糖果
+羽毛
+腐烂
+人体组织
+人体组织
+人体组织
+骨骼
+血肉
+骨骼
+骨骼
+日光
+火焰
+光
+影
+月光
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物
+普通生物`.trim().split(/\r?\n/),
+      shape: `鸟类
+猫科
+蹄类
+犬科
+类人
+蛇蜥
+昆虫
+水族
+不定型
+鸟类
+猫科
+蹄类
+犬科
+类人`.trim().split(/\r?\n/),
+      face: {
+        eyes:["多目","复眼","特殊眼","多目","无目","无目","独目"],
+        head:["多叉角","卷曲角","残角","独角","复数角","牛角","更多耳朵的表现"],
+        mouth:["獠牙"],
+        markings:["图腾"]
+      },
+      neck: `鬃毛
+鳞片
+普通
+光滑
+鬃毛
+鳞片
+普通
+光滑
+隔断
+空洞
+延展
+融解`.trim().split(/\r?\n/),
+      back: `鬃毛
+鬃毛
+鳞片
+鳞片
+脊刺
+延展
+光滑
+隔断
+与头部不同的[LIST2_1]形态
+空洞`.trim().split(/\r?\n/),
+      abdomen: `毛绒
+光滑
+空洞
+鳞`.trim().split(/\r?\n/),
+      limbs: [
+        "与头部不同的[LIST2_1]形态",
+        "与头部不同的[LIST2_2]形态",
+        "细长",
+        "高挑",
+        "粗壮"
+      ],
+      tail: [
+        "与头部不同的[LIST2_1]形态",
+        "与头部不同的[LIST2_2]形态",
+        "与头部不同的[LIST2_3]形态"
+      ],
+      color: `米白
+浅粉
+纯白
+玫瑰粉
+珊瑚粉
+粉紫
+桃粉
+橙红
+蓝绿
+银灰
+松石绿
+孔雀绿
+天蓝
+赤红
+火红
+血红
+柠檬黄
+黄绿
+鹅黄
+青绿
+苹果绿
+墨绿
+海蓝
+深蓝
+墨蓝
+银紫
+暗紫
+墨黑
+鸦黑
+银白
+银蓝
+金橙
+群青
+黑金
+赤金
+暗银
+橙黄
+枯黄
+草绿
+青金
+岩红
+雾蓝
+橄榄绿
+灰绿
+湖绿
+灰蓝
+钴蓝
+冰蓝
+宝蓝
+藏蓝
+灰红
+水红
+紫红
+杏黄
+深黄
+天青
+冬青
+粉蓝
+糖果绿
+糖果蓝
+雪青
+淡紫
+灰紫
+绛紫
+月白
+奶白
+红棕
+浅褐
+米黄
+深褐
+木棕
+咖啡
+巧克力棕
+灰褐
+卡其
+亚麻
+奶油
+草灰
+杂
+杂
+杂
+彩
+彩`.trim().split(/\r?\n/)
+    };
+
+    const EXTRA = {
+      body:["原木","玻璃","锈蚀金属","陶瓷","丝线","布料","植物","藤蔓","水","晶体","羽毛","影"]
+    };
+    const BODY_POOL = RAW.body.concat(EXTRA.body);
+    const COLOR_POOL = RAW.color.filter(color=>color!=="杂"&&color!=="彩");
+    const SURFACE_PATTERN_TRAITS = [
+      {label:"细密斑点",clause:"布有细密斑点"},
+      {label:"不规则斑点",clause:"散布不规则斑点"},
+      {label:"横向条纹",clause:"带有横向条纹"},
+      {label:"纵向条纹",clause:"带有纵向条纹"},
+      {label:"环状纹",clause:"带有环状纹路"},
+      {label:"网状纹",clause:"分布着网状纹路"},
+      {label:"波浪纹",clause:"带有波浪形纹路"},
+      {label:"渐变",clause:"颜色呈渐变过渡"},
+      {label:"斑驳色块",clause:"分布着斑驳色块"},
+      {label:"大理石纹",clause:"带有大理石般纹路"}
+    ];
+    const SURFACE_OPTICAL_TRAITS = [
+      {label:"金属光泽",clause:"泛着金属光泽"},
+      {label:"哑光",clause:"呈哑光质地"},
+      {label:"镜面",clause:"呈镜面光泽"},
+      {label:"珠光",clause:"泛着柔和珠光"},
+      {label:"虹彩",clause:"泛着虹彩光泽"},
+      {label:"半透明",clause:"呈半透明状态"},
+      {label:"透明",clause:"呈透明状态"},
+      {label:"荧光",clause:"带有荧光"}
+    ];
+    const NON_MATERIALS = new Set(["木偶风格","布偶风格","机关风格","腐烂"]);
+    const MATERIAL_ADDITIONS = ["泥浆","水银","冰晶","肉泥","烟雾","雾气","熔岩","电弧","黏液","凝胶"];
+    const HALVED_MATERIALS = new Set(["生物体组织","血肉","人体组织","肉类组织","肉泥","血液"]);
+    const materialOccurrences = new Map();
+    const MATERIAL_POOL = BODY_POOL
+      .filter(term=>!NON_MATERIALS.has(term))
+      .map(term=>term==="普通生物" ? "生物体组织" : term==="肉食" ? "肉类组织" : term)
+      .concat(MATERIAL_ADDITIONS)
+      .filter(material=>{
+        if (!HALVED_MATERIALS.has(material)) return true;
+        const occurrence = materialOccurrences.get(material)||0;
+        materialOccurrences.set(material,occurrence+1);
+        return occurrence%2===0;
+      });
+    const ANIMAL_FORM_GROUPS = [
+      {label:"鸟类轮廓",forms:["高挑涉禽型","猛禽型","小雀型","攀禽型","鸦型","燕型","水禽型"]},
+      {label:"水生动物轮廓",forms:["水母型","侧扁热带鱼型","鲨鱼型","鲸型","海豚型","鳐鱼型","鳗形鱼型","海马型","章鱼型","甲壳类型","螺贝型"]},
+      {label:"陆生动物轮廓",forms:["猫科","犬科","蹄类","熊型","灵长类","兔形","蛇形","蜥蜴型"]},
+      {label:"节肢动物轮廓",forms:["昆虫型","蜘蛛型"]}
+    ];
+    const ANIMAL_FORMS = ANIMAL_FORM_GROUPS.flatMap(group=>group.forms);
+    const pick = values => {
+      if (!values.length) throw new Error("抽取列表为空");
+      return values[Math.floor(Math.random()*values.length)];
+    };
+    const LIMB_CONSTRUCTION_FEATURES = [
+      {label:"木偶榫接",clause:"肢体由木质构件拼接，关节以榫接方式连接"},
+      {label:"布偶缝合",clause:"肢体由布料缝合而成，接缝外露"},
+      {label:"机关连杆",clause:"关节由齿轮与连杆连接"},
+      {label:"机械构装",clause:"肢体由机械构件拼接"},
+      {label:"矿物构装",clause:"肢体由矿物构件组合"},
+      {label:"器物拼合",clause:"肢体由不同器物部件拼合"},
+      {label:"绳索悬接",clause:"肢体以绳索悬接于躯干"}
+    ];
+
+    const MORPHOLOGY_BASES = [
+      {label:"动物式形态",forms:ANIMAL_FORMS,groups:ANIMAL_FORM_GROUPS,kind:"animal",weight:3},
+      {label:"人形态",forms:["人形主体"],kind:"human",weight:3},
+      {label:"植物式形态",forms:["乔木型","灌木型","藤蔓型","草本型","花卉型","水生植物型","菌类型"],kind:"plant",weight:1},
+      {label:"不定型",forms:["胶质团块","泥浆团块","流体团","软泥团块","可塑形团块"],kind:"amorphous",weight:1},
+      {label:"群体集合型",forms:["蜂群","飞鸟群","鱼群","浮游生物群","碎片群","叶片群"],kind:"collective",weight:1},
+      {label:"弥散 / 场域形态",forms:["云雾团状","流带状","环形场域","片状弥散","边界模糊型"],kind:"field",weight:1}
+    ];
+    const MORPHOLOGY_BASE_POOL = MORPHOLOGY_BASES.flatMap(base=>Array(base.weight).fill(base));
+    const PART_FEATURES = [
+      {label:"人面兽",slots:["face"],faceKind:"human",build:()=>"面部具有人类特征，形成鲜明的人面兽外观"},
+      {label:"双体兽（人形上身、兽形下身）",slots:["face","neck","torso","limbs"],faceKind:"human",build:()=>"上半身为人形，下半身为兽形躯干与四肢，整体形似人马"},
+      {label:"异种外覆",slots:["torso"],build:()=>"躯干披覆狼皮，仍保留原有动物轮廓"},
+      {label:"异种尾部",slots:["tail"],build:()=>"尾部呈鸟类形态"},
+      {label:"植物化肢体",slots:["limbs"],build:()=>"四肢末端呈根须状"},
+      {label:"人形肢体",slots:["limbs"],build:()=>"前肢带有人类手臂与手掌的特征"}
+    ];
+    const cleanPartTerms = values => values.flatMap(value=>String(value).split(","))
+      .filter(value=>value&&!/\[LIST\d+_\d+\]/.test(value));
+    const BODY_PART_DETAILS = {
+      animal:[
+        {slot:"neck",label:"颈部",terms:cleanPartTerms(RAW.neck)},
+        {slot:"torso",label:"背部",terms:cleanPartTerms(RAW.back)},
+        {slot:"torso",label:"腹部",terms:cleanPartTerms(RAW.abdomen)},
+        {slot:"limbs",label:"肢体",terms:cleanPartTerms(RAW.limbs).concat(["多余一对附肢","肢体分叉","关节分段","末端呈爪形","末端呈蹄形","末端呈蹼形"])},
+        {slot:"tail",label:"尾部",terms:["细长尾","蓬松尾","鳞尾","羽毛尾","分叉尾","多尾","无尾"]}
+      ],
+      human:[
+        {slot:"neck",label:"颈部",terms:cleanPartTerms(RAW.neck)},
+        {slot:"torso",label:"躯干",terms:["细长","高挑","粗壮","背部空洞","腹部空洞","身体分段"]},
+        {slot:"limbs",label:"肢体",terms:["细长","高挑","粗壮","多余一对手臂","手掌呈爪形","关节分段","肢体悬浮"]},
+        {slot:"tail",label:"尾部",terms:["无尾","短尾","细长尾","分叉尾","多尾"]}
+      ],
+      plant:[
+        {slot:"flower",label:"花部",terms:["多层花瓣","单朵大型花","花蕊外露","花冠中空","无花","花瓣边缘卷曲","花蕊呈簇状"]},
+        {slot:"stem",label:"茎干 / 枝条",terms:["中空茎干","多节分枝","枝条交缠","粗壮主干","茎干扭曲","枝条下垂","茎干盘旋","分枝层级分明"]},
+        {slot:"root",label:"根系",terms:["根须外露","根系分叉","根须盘结","根部呈肢体状","根系沿地面蔓延","根系呈伞状"]},
+        {slot:"leaf",label:"叶片",terms:["叶片宽大","叶缘锯齿","叶面有孔","叶片层叠","叶片枯黄","叶片针状","叶片簇生","叶面有纵向纹理"]}
+      ],
+      amorphous:[
+        {slot:"surface",label:"主体表面",terms:["表面布满孔洞","表面有裂隙","表面褶皱","薄膜层叠","内外层分离","表面隆起成块","局部形成凹陷区","表层形成薄壳","表面呈螺旋褶皱"]},
+        {slot:"appendage",label:"附属结构",terms:["多条触须","分叉突起","局部长出根状触须","没有固定附肢","吸盘状触点","环绕主体的薄膜边缘","多个分叉触须","垫状底部结构"]}
+      ],
+      collective:[
+        {slot:"cluster",label:"群体结构",terms:["个体大小相近","个体大小悬殊","中心密集、外围稀疏","排列整齐","边界散乱","分成数个小群","沿弧线排列","分层悬浮","围绕中心留出空隙","形成链状连接"]},
+        {slot:"individual",label:"个体差异",terms:["个体形态一致","少数个体形态不同","部分个体缺失","个体颜色差异明显","个体尺寸呈阶梯变化","个体朝向各异","少数个体带有额外附肢","部分个体外壳缺失"]}
+      ],
+      field:[
+        {slot:"boundary",label:"边界",terms:["边缘平滑","边缘破碎","边界模糊","轮廓呈锯齿状","呈多层同心轮廓","边缘分叉成多条支线","边界分成数个区域","边缘分布多个缺口","轮廓局部向内凹陷"]},
+        {slot:"interior",label:"内部结构",terms:["中心留有空洞","内部呈条纹","色块分层","中心密集、边缘稀疏","内部呈涡旋状","内部有多个空腔","中心形成密集核心","内部由多层薄幕叠合","内部结构呈放射状"]}
+      ]
+    };
+    const BODY_KIND_LABELS = {
+      animal:"动物",human:"人形",plant:"植物",amorphous:"不定型",collective:"群体",field:"弥散 / 场域"
+    };
+    const FACE_FEATURE_AXES = [
+      {key:"eyes",label:"眼部特征",terms:RAW.face.eyes},
+      {key:"head",label:"角与头部附属结构",terms:RAW.face.head},
+      {key:"mouth",label:"口部特征",terms:RAW.face.mouth},
+      {key:"markings",label:"面部纹饰",terms:RAW.face.markings}
+    ];
+    const FACE_PROFILES = {
+      animal:[
+        {clause:"面部五官清晰",hasFace:true},
+        {clause:"面部轮廓模糊",hasFace:true},
+        {clause:"没有可辨认的面部",hasFace:false},
+        {clause:"五官位置与形态并不固定",hasFace:true},
+        {clause:"面部被角、鳞片或羽毛等结构遮挡",hasFace:true}
+      ],
+      human:[
+        {clause:"人类面孔清晰可辨",hasFace:true},
+        {clause:"面部轮廓模糊",hasFace:true},
+        {clause:"面部缺少明显五官",hasFace:true},
+        {clause:"没有可辨认的面部",hasFace:false},
+        {clause:"五官位置与形态并不固定",hasFace:true}
+      ],
+      plant:[
+        {clause:"没有明显面部",hasFace:false},
+        {clause:"花部呈现类似面孔",hasFace:true},
+        {clause:"树皮表面显现面孔纹路",hasFace:true},
+        {clause:"叶片与枝条排列成面部轮廓",hasFace:true},
+        {clause:"面孔仅在开花时显现",hasFace:true},
+        {clause:"多个花部各自呈现面孔",hasFace:true}
+      ],
+      amorphous:[
+        {clause:"没有固定的面部结构",hasFace:false},
+        {clause:"表面会浮现出面孔",hasFace:true},
+        {clause:"面孔随主体形态变化",hasFace:true},
+        {clause:"表面浮现数张不完整的面孔",hasFace:true},
+        {clause:"面孔只在有人靠近时显现",hasFace:true}
+      ],
+      collective:[
+        {clause:"群体没有统一的面部",hasFace:false},
+        {clause:"个体聚集时会拼成一张面孔",hasFace:true},
+        {clause:"不同个体各自带有面部",hasFace:true},
+        {clause:"多个面孔在群体中分别移动",hasFace:true},
+        {clause:"群体中央的个体共同构成面部",hasFace:true}
+      ],
+      field:[
+        {clause:"没有可辨认的面部",hasFace:false},
+        {clause:"场域边缘形成面部轮廓",hasFace:true},
+        {clause:"面孔在场域中若隐若现",hasFace:true},
+        {clause:"多个面孔分散显现在场域内",hasFace:true},
+        {clause:"面孔只会从特定方向显现",hasFace:true}
+      ]
+    };
+    const SIZE_MIN_CM = 20;
+    const SIZE_MAX_CM = 300;
+    const SIZE_STEP_CM = 10;
+    const SIZE_VALUES_CM = Array.from(
+      {length:(SIZE_MAX_CM-SIZE_MIN_CM)/SIZE_STEP_CM+1},
+      (_,index)=>SIZE_MIN_CM+index*SIZE_STEP_CM
+    );
+    const STYLE_TRAITS = [
+      "圆润饱满",
+      "纤细修长",
+      "线条利落",
+      "轮廓厚重",
+      "野性粗犷",
+      "畸形嶙峋",
+      "比例扭曲",
+      "形态夸张",
+      "阴森诡异",
+      "冷峻简洁",
+      "华丽繁复",
+      "古朴庄重",
+      "柔和流畅",
+      "寻常朴素"
+    ];
+    const MIND_PROFILES = [
+      {label:"无自主意识",interaction:"不会理解或主动回应，只呈现自身现象或规律",attitudeGroup:"none"},
+      {label:"本能反应",interaction:"会对靠近、声音、光线或触碰等刺激作出反应",attitudeGroup:"reactive"},
+      {label:"有限智能",interaction:"能辨识对象，并以动作、声音或光线作简单回应",attitudeGroup:"intentional"},
+      {label:"自主智能",interaction:"能够理解交流并主动表达意图",attitudeGroup:"intentional"}
+    ];
+    const REACTIVE_ATTITUDES = [
+      {label:"无目的游荡",description:"没有明确目标，只在周围游荡"},
+      {label:"无目的好奇",description:"会被新奇刺激吸引，但不会持续追逐目标"},
+      {label:"被动友善",description:"接触者靠近时会作出无害回应"},
+      {label:"条件回避",description:"遇到特定刺激时会避开接触者"}
+    ];
+    const INTENTIONAL_ATTITUDES = [
+      {label:"主动友善",description:"会主动靠近并尝试交流",weight:2},
+      {label:"被动友善",description:"受到邀请或帮助后才会回应",weight:2},
+      {label:"异样友善",description:"会以不寻常的方式表达亲近",weight:1},
+      {label:"中立观察",description:"会留意外界，但通常不主动介入",weight:3},
+      {label:"主动破坏",description:"会主动破坏周围物件或环境",weight:1},
+      {label:"被动破坏",description:"受到刺激时会破坏周围物件",weight:1},
+      {label:"条件伤害",description:"在特定条件下会伤害接近者",weight:1},
+      {label:"主动伤害",description:"会主动伤害接近者",weight:1},
+      {label:"被动伤害",description:"受到刺激时可能伤害接近者",weight:1},
+      {label:"条件杀害",description:"满足特定条件时会杀害对象",weight:1},
+      {label:"主动杀害",description:"会主动杀害对象",weight:1}
+    ];
+    const INTENTIONAL_ATTITUDE_POOL = INTENTIONAL_ATTITUDES.flatMap(attitude=>
+      Array(attitude.weight).fill(attitude)
+    );
+    const PERSONALITY_STAT_NAMES = ["社会","道德","进攻","敏感","稳定"];
+    const PERSONALITY_STAT_DESCRIPTIONS = {
+      "社会":["社交倾向较低","社交表现偏内敛","社交表现自然","善于交际","社交能力突出"],
+      "道德":["道德原则感较弱","道德判断偏弱","有稳定的道德判断","道德原则感较强","道德原则鲜明"],
+      "进攻":["倾向回避正面冲突","进攻倾向较低","进攻倾向适中","进攻倾向明显","进攻性很强"],
+      "敏感":["对外界变化不太敏感","感受度偏低","情绪感受适中","情绪感受敏锐","情绪上非常敏感"],
+      "稳定":["精神状态容易波动","心理稳定性偏弱","精神状态较稳定","精神相当稳定","精神状态非常稳定"]
+    };
+
+    const MATERIAL_VARIANTS = {
+      "玻璃":["完整固态玻璃","破碎玻璃","柔软流动的玻璃液"],
+      "碎玻璃":["粗大片状碎片","细碎玻璃颗粒"],
+      "粘土":["柔软可塑黏土","干硬黏土块","碎裂黏土块"],
+      "塑料":["硬质塑料块","柔性塑料片","软化塑料团"],
+      "泥浆":["稀薄泥浆","黏稠泥团","颗粒混杂泥浆"],
+      "水银":["连续液态主体","分散液珠集合"],
+      "冰晶":["完整晶体","碎裂晶簇","薄片状冰晶"],
+      "晶体":["完整晶体块","碎裂晶簇","薄片状晶体"],
+      "冰":["完整冰块","碎裂冰块","薄片状冰晶"],
+      "肉泥":["细腻肉泥","肉块与浆液混合"],
+      "血肉":["完整组织","松散肉块","腐败组织","肉泥状"],
+      "烟雾":["浓厚烟团","稀薄烟雾","烟尘颗粒集合"],
+      "雾气":["轻薄雾层","浓密雾团","贴地雾带"],
+      "熔岩":["流动熔岩","冷却结壳","熔岩碎块"],
+      "火焰":["稳定火团","分散火星","延展火舌"],
+      "日光":["整片光域","集中光束","斑驳光斑"],
+      "光":["集中光团","扩散光域","零散光点"],
+      "影":["完整阴影面","散片状阴影","边界模糊的暗域"],
+      "月光":["柔和光域","细束月光","斑驳银色光斑"],
+      "电弧":["单束电弧","分叉电弧","细碎电光"],
+      "骨骼":["完整骨骼","骨架结构","碎骨集合"],
+      "羽毛":["完整羽片","羽毛集合","散乱羽絮"],
+      "原木":["完整树干","分段木料","枯裂木块"],
+      "木材":["整块木材","木板构件","木屑与碎片"],
+      "枯木":["完整枯木","枯枝集合","开裂木块"]
+    };
+    const GAS_MATERIALS = new Set(["气体"]);
+    const LIQUID_MATERIALS = new Set(["水","海水","污水","血液","熔质","黏液","凝胶"]);
+    const BIOLOGICAL_MATERIALS = new Set(["生物体组织","人体组织","肉类组织"]);
+    const WOOD_MATERIALS = new Set(["原木","木材","枯木"]);
+    const PLANT_MATERIALS = new Set(["热带植物","花卉","水生植物","干枯植物","植物","灌木","藤蔓","杂草","荆棘"]);
+    const FIBER_MATERIALS = new Set(["丝线","布料","丝绸","棉线","硬质纤维","破损纤维"]);
+    const FOOD_MATERIALS = new Set(["糕点","糖果"]);
+    const METAL_MATERIALS = new Set(["圆滑金属","金属","尖锐金属","废弃金属","锈蚀金属"]);
+    const GRANULAR_MATERIALS = new Set(["土壤","淤泥","沙"]);
+    const STONE_MATERIALS = new Set(["岩石","大理石","矿石","宝石","陶瓷"]);
+
+    function materialVariantsFor(material) {
+      if (MATERIAL_VARIANTS[material]) return MATERIAL_VARIANTS[material];
+      if (GAS_MATERIALS.has(material)) {
+        return ["稀薄气体","浓厚气团","颗粒混合气体"];
+      }
+      if (LIQUID_MATERIALS.has(material)) {
+        return ["清澈液体","浑浊液体","浓稠液体"];
+      }
+      if (BIOLOGICAL_MATERIALS.has(material)) {
+        return ["完整组织块","松散组织团","碎散组织"];
+      }
+      if (WOOD_MATERIALS.has(material)) {
+        return ["整段木材","木板与木段集合","枯裂木块"];
+      }
+      if (PLANT_MATERIALS.has(material)) {
+        return ["完整植株","枝叶与根茎交错","散碎植物组织"];
+      }
+      if (FIBER_MATERIALS.has(material)) {
+        return ["连续织物或编织体","松散纤维束","破损散线"];
+      }
+      if (FOOD_MATERIALS.has(material)) {
+        return ["完整块状","碎块或碎屑状","软化或融化状态"];
+      }
+      if (METAL_MATERIALS.has(material)) {
+        return ["完整金属块或金属板","金属构件集合","熔融金属"];
+      }
+      if (GRANULAR_MATERIALS.has(material)) {
+        return ["松散颗粒","压实土块","泥土与颗粒混合"];
+      }
+      if (STONE_MATERIALS.has(material)) {
+        return ["完整块体","碎裂块体","片状碎片集合"];
+      }
+      return ["完整块体","碎块与碎片集合"];
+    }
+
+    function pickBodyDetails(base,partFeature,limbConstruction) {
+      const excludedSlots = new Set(partFeature ? partFeature.slots : []);
+      if (limbConstruction) excludedSlots.add("limbs");
+      const available = (BODY_PART_DETAILS[base.kind]||[])
+        .filter(group=>!excludedSlots.has(group.slot));
+      const count = Math.min(available.length,Math.random()<0.35 ? 2 : 1);
+      const details = [];
+      while (details.length<count) {
+        const group = pick(available);
+        available.splice(available.indexOf(group),1);
+        details.push({slot:group.slot,label:group.label,detail:pick(group.terms)});
+      }
+      return details;
+    }
+
+    function pickFaceDescription(base,partFeature) {
+      const faceKind = partFeature&&partFeature.faceKind ? partFeature.faceKind : base.kind;
+      const profiles = FACE_PROFILES[faceKind]||[];
+      const requiresFace = !!partFeature&&partFeature.slots.includes("face");
+      const eligibleProfiles = requiresFace ? profiles.filter(profile=>profile.hasFace) : profiles;
+      const profile = pick(eligibleProfiles);
+      const eligibleAxes = FACE_FEATURE_AXES.filter(axis=>profile.hasFace||axis.key==="head");
+      const details = ["animal","human"].includes(faceKind)&&Math.random()<0.45
+        ? bodyDetailClause({label:"头面部",detail:pick(pick(eligibleAxes).terms)})
+        : "";
+      return [profile.clause,details].filter(Boolean).join("，");
+    }
+
+    function rollPersonalityStats() {
+      const stats = {};
+      PERSONALITY_STAT_NAMES.forEach(name=>{stats[name]=1+Math.floor(Math.random()*10);});
+      return stats;
+    }
+
+    function pickAttitude(mind) {
+      if (mind.attitudeGroup==="none") return null;
+      const attitudes = mind.attitudeGroup==="reactive" ? REACTIVE_ATTITUDES : INTENTIONAL_ATTITUDE_POOL;
+      return pick(attitudes);
+    }
+
+    function pickColorProfile() {
+      const primary = pick(COLOR_POOL);
+      const secondaryColors = COLOR_POOL.filter(color=>color!==primary);
+      const secondary = Math.random()<0.35 ? pick(secondaryColors) : "";
+      return {primary,secondary};
+    }
+
+    function colorClause(colorProfile) {
+      return colorProfile.secondary
+        ? "主色为"+colorProfile.primary+"，副色为"+colorProfile.secondary
+        : "主色为"+colorProfile.primary;
+    }
+
+    function surfaceAppearanceClause(pattern,optical) {
+      const clauses = [];
+      if (pattern) clauses.push("表面"+pattern.clause);
+      if (optical) clauses.push((pattern ? "并" : "表面")+optical.clause);
+      return clauses.join("，");
+    }
+
+    function morphologyClause(base,form) {
+      if (base.kind==="animal") return "整体呈"+form+"的轮廓";
+      if (base.kind==="human") return "整体保持人形轮廓";
+      if (base.kind==="plant") return "整体呈"+form.replace(/型$/,"")+"形态";
+      if (base.kind==="amorphous") return "整体呈"+form+"状";
+      if (base.kind==="collective") return "由"+form+"构成，呈群体集合形态";
+      const fieldDescriptions = {
+        "云雾团状":"整体轮廓如云雾般聚成团状",
+        "流带状":"整体轮廓呈流带状",
+        "环形场域":"整体呈环状场域",
+        "片状弥散":"整体呈片状弥散形态",
+        "边界模糊型":"轮廓边界模糊，难以辨明具体形状"
+      };
+      return fieldDescriptions[form]||"整体呈"+form+"的场域形态";
+    }
+
+    function sizeDimensionFor(base,form) {
+      if (base.kind==="human") return "身高";
+      if (base.kind==="plant") return "高度";
+      if (base.kind==="animal") {
+        const group = ANIMAL_FORM_GROUPS.find(item=>item.forms.includes(form));
+        if ((group&&["水生动物轮廓","节肢动物轮廓"].includes(group.label))||["蛇形","蜥蜴型"].includes(form)) {
+          return "体长";
+        }
+        return "体高";
+      }
+      return "最大跨度";
+    }
+
+    function bodyDetailClause(detail) {
+      const facePhrases = {
+        "多目":"头面部生有多只眼睛","复眼":"眼部呈复眼结构","特殊眼":"眼部形态异常",
+        "无目":"没有眼睛","独目":"只有一只眼睛","多叉角":"头部长有多叉角",
+        "卷曲角":"角呈卷曲状","残角":"只留下残缺的角","独角":"头顶长有一只独角",
+        "复数角":"头部长有多只角","牛角":"头部生有牛角","獠牙":"口中露出獠牙",
+        "更多耳朵的表现":"头部还长有额外的耳朵","不固定五官":"五官的位置与形态并不固定",
+        "图腾":"面部带有图腾状纹样"
+      };
+      const surfacePhrases = {
+        "鬃毛":"覆有鬃毛","鳞片":"覆有鳞片","毛绒":"覆有绒毛","鳞":"覆有鳞片",
+        "脊刺":"长有脊刺","普通":"没有明显异化","光滑":"表面光滑",
+        "隔断":"呈分隔状","空洞":"留有空洞","延展":"异常延展","融解":"呈融解状"
+      };
+      const limbPhrases = {
+        "细长":"肢体细长","高挑":"肢体修长而高挑","粗壮":"肢体粗壮",
+        "多余一对附肢":"额外长有一对附肢","肢体分叉":"部分肢体呈分叉状",
+        "关节分段":"关节呈分段结构","末端呈爪形":"肢体末端呈爪形",
+        "末端呈蹄形":"肢体末端呈蹄形","末端呈蹼形":"肢体末端呈蹼形",
+        "多余一对手臂":"额外长有一对手臂","手掌呈爪形":"手掌呈爪形","肢体悬浮":"肢体悬浮于身体两侧"
+      };
+      const tailPhrases = {
+        "细长尾":"尾巴细长","蓬松尾":"尾巴蓬松","鳞尾":"尾部覆有鳞片",
+        "羽毛尾":"尾部覆有羽毛","分叉尾":"尾部呈分叉状","多尾":"长有多条尾巴",
+        "无尾":"没有尾巴","短尾":"尾巴短小"
+      };
+      if (detail.label==="头面部") return facePhrases[detail.detail]||"头面部带有"+detail.detail+"特征";
+      if (["颈部","背部","腹部"].includes(detail.label)) {
+        const surfacePhrase = surfacePhrases[detail.detail];
+        return surfacePhrase ? detail.label+surfacePhrase : detail.label+"呈"+detail.detail+"状态";
+      }
+      if (detail.label==="肢体") return limbPhrases[detail.detail]||"肢体呈"+detail.detail+"状态";
+      if (detail.label==="尾部") return tailPhrases[detail.detail]||"尾部呈"+detail.detail+"状态";
+      if (detail.label==="花部") {
+        const phrases={"多层花瓣":"花瓣层层叠叠","单朵大型花":"花部盛开着一朵大型花","花蕊外露":"花蕊明显外露","花冠中空":"花冠中空","无花":"没有明显花部","花瓣边缘卷曲":"花瓣边缘向内卷曲","花蕊呈簇状":"花蕊呈簇状分布"};
+        return phrases[detail.detail]||"花部呈"+detail.detail;
+      }
+      if (detail.label==="茎干 / 枝条") {
+        const phrases={"中空茎干":"茎干中空","多节分枝":"枝条分节并向外分叉","枝条交缠":"枝条彼此交缠","粗壮主干":"主干粗壮","茎干扭曲":"茎干扭曲生长","枝条下垂":"枝条向下垂落","茎干盘旋":"茎干盘旋生长","分枝层级分明":"分枝层级分明"};
+        return phrases[detail.detail]||"茎干与枝条"+detail.detail;
+      }
+      if (detail.label==="根系") {
+        const phrases={"根须外露":"根须裸露在外","根系分叉":"根系向多处分叉","根须盘结":"根须盘绕交结","根部呈肢体状":"根部呈现肢体形态","根系沿地面蔓延":"根系沿地面蔓延","根系呈伞状":"根系呈伞状分布"};
+        return phrases[detail.detail]||"根系"+detail.detail;
+      }
+      if (detail.label==="叶片") {
+        const phrases={"叶片宽大":"叶片宽大","叶缘锯齿":"叶缘带有锯齿","叶面有孔":"叶面布满孔洞","叶片层叠":"叶片层层叠合","叶片枯黄":"叶片枯黄","叶片针状":"叶片呈针状","叶片簇生":"叶片簇生","叶面有纵向纹理":"叶面带有纵向纹理"};
+        return phrases[detail.detail]||"叶片"+detail.detail;
+      }
+      if (detail.label==="主体表面") return detail.detail;
+      if (detail.label==="附属结构") return detail.detail==="没有固定附肢" ? "没有固定的附肢" : "附属结构包括"+detail.detail;
+      if (detail.label==="群体结构") {
+        const phrases={"个体大小相近":"群体中的个体大小相近","个体大小悬殊":"群体中的个体大小悬殊","中心密集、外围稀疏":"群体中心密集、外围稀疏","排列整齐":"个体排列整齐","边界散乱":"群体边界散乱","分成数个小群":"群体分成数个小群","沿弧线排列":"个体沿弧线排列","分层悬浮":"个体分层悬浮","围绕中心留出空隙":"群体围绕中心留出空隙","形成链状连接":"个体之间形成链状连接"};
+        return phrases[detail.detail]||"群体"+detail.detail;
+      }
+      if (detail.label==="个体差异") {
+        const phrases={"个体形态一致":"个体形态一致","少数个体形态不同":"少数个体形态各异","部分个体缺失":"部分个体缺失","个体颜色差异明显":"个体颜色差异明显","个体尺寸呈阶梯变化":"个体尺寸呈阶梯变化","个体朝向各异":"个体朝向各异","少数个体带有额外附肢":"少数个体带有额外附肢","部分个体外壳缺失":"部分个体外壳缺失"};
+        return phrases[detail.detail]||detail.detail;
+      }
+      if (detail.label==="边界") {
+        const phrases={"边缘平滑":"边缘平滑","边缘破碎":"边缘破碎","边界模糊":"边界模糊","轮廓呈锯齿状":"轮廓边缘呈锯齿状"};
+        return phrases[detail.detail]||detail.detail;
+      }
+      if (detail.label==="内部结构") {
+        const phrases={"中心留有空洞":"中心留有空洞","内部呈条纹":"内部呈条纹","色块分层":"内部色块分层","中心密集、边缘稀疏":"内部中心密集、边缘稀疏"};
+        return phrases[detail.detail]||detail.detail;
+      }
+      return detail.label+"呈"+detail.detail;
+    }
+
+    function materialClause(material,variant) {
+      if (variant.includes(material)) return "由"+variant+"构成";
+      return "由"+material+"构成，呈"+variant+"形态";
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      })[character]);
+    }
+
+    function flattenTerms(values) {
+      return values.flatMap(value => String(value).split(","))
+        .map(value => value.replace(/\[LIST2_\d+\]/g,"另一种动物"));
+    }
+
+    function countTerms(values) {
+      const counts = new Map();
+      values.forEach(value => counts.set(value,(counts.get(value)||0)+1));
+      return Array.from(counts,([text,count])=>({text,count}));
+    }
+
+    function renderTermRow(label, values) {
+      const entries = countTerms(flattenTerms(values));
+      const items = entries.map(entry => {
+        const count = entry.count>1 ? `<span class="term-count">×${entry.count}</span>` : "";
+        return `<li class="term" data-search="${escapeHtml(entry.text)}">${escapeHtml(entry.text)}${count}</li>`;
+      }).join("");
+      return `<div class="field-row">
+        ${label ? `<span class="field-label">${escapeHtml(label)}</span>` : ""}
+        <ul class="term-list">${items}</ul>
+      </div>`;
+    }
+
+    function renderTerms(title, values) {
+      return `<details class="axis-panel">
+        <summary>${escapeHtml(title)}</summary>
+        <div class="panel-content">${renderTermRow("",values)}</div>
+      </details>`;
+    }
+
+    function renderMorphologyPanel(base) {
+      const groups = base.groups || [{label:"形态细分",forms:base.forms}];
+      const body = groups.map(group=>renderTermRow(group.label,group.forms)).join("");
+      return `<details class="axis-panel">
+        <summary>${escapeHtml(base.label)}</summary>
+        <div class="panel-content">${body}</div>
+      </details>`;
+    }
+
+    function renderBodyPartDetails() {
+      const body = Object.entries(BODY_PART_DETAILS).map(([kind,groups])=>
+        groups.map(group=>renderTermRow(BODY_KIND_LABELS[kind]+" · "+group.label,group.terms)).join("")
+      ).join("");
+      return `<details class="axis-panel">
+        <summary>身体部位与局部细节</summary>
+        <div class="panel-content">${body}</div>
+      </details>`;
+    }
+
+    function renderFaceProfiles() {
+      const profiles = Object.entries(FACE_PROFILES).map(([kind,items])=>
+        renderTermRow(BODY_KIND_LABELS[kind],items.map(item=>item.clause))
+      ).join("");
+      return `<details class="axis-panel">
+        <summary>面部状态</summary>
+        <div class="panel-content">${profiles}</div>
+      </details>`;
+    }
+
+    function renderFaceFeatureAxis(axis) {
+      const terms = axis.terms.map(detail=>bodyDetailClause({label:"头面部",detail}));
+      return renderTerms(axis.label+"（动物 / 人形可抽取）",terms);
+    }
+
+    function renderPersonalityRadar(stats) {
+      const center = 180, radius = 116;
+      const point = (index,scale) => {
+        const angle = -Math.PI/2+index*2*Math.PI/PERSONALITY_STAT_NAMES.length;
+        return [center+radius*scale*Math.cos(angle),center+radius*scale*Math.sin(angle)];
+      };
+      const polygon = scale => PERSONALITY_STAT_NAMES.map((name,index)=>
+        point(index,scale).map(value=>value.toFixed(1)).join(",")
+      ).join(" ");
+      const grids = [0.2,0.4,0.6,0.8,1].map(scale=>
+        `<polygon class="radar-grid" points="${polygon(scale)}"></polygon>`
+      ).join("");
+      const axes = PERSONALITY_STAT_NAMES.map((name,index)=>{
+        const angle = -Math.PI/2+index*2*Math.PI/PERSONALITY_STAT_NAMES.length;
+        const end = point(index,1), label = point(index,1.25);
+        const anchor = Math.cos(angle)>0.25 ? "start" : Math.cos(angle)<-0.25 ? "end" : "middle";
+        const value = stats[name];
+        return `<line class="radar-axis" x1="${center}" y1="${center}" x2="${end[0].toFixed(1)}" y2="${end[1].toFixed(1)}"></line>
+          <text class="radar-label" x="${label[0].toFixed(1)}" y="${label[1].toFixed(1)}" text-anchor="${anchor}">
+            <title>${escapeHtml(name)}：${value}/10</title>${escapeHtml(name)}
+          </text>`;
+      }).join("");
+      const area = PERSONALITY_STAT_NAMES.map((name,index)=>
+        point(index,stats[name]/10).map(value=>value.toFixed(1)).join(",")
+      ).join(" ");
+      const summary = PERSONALITY_STAT_NAMES.map(name=>{
+        const value = stats[name];
+        const band = value<=2 ? 0 : value<=4 ? 1 : value<=6 ? 2 : value<=8 ? 3 : 4;
+        return `${name} ${value}/10（${PERSONALITY_STAT_DESCRIPTIONS[name][band]}）`;
+      }).join("；");
+      return `<section class="personality-panel">
+        <h2>人格性格评估（1-10）</h2>
+        <p class="personality-summary">${escapeHtml(summary)}</p>
+        <svg class="personality-chart" viewBox="0 0 360 360" role="img" aria-label="${escapeHtml("人格性格评估雷达图："+summary)}">
+          ${grids}${axes}<polygon class="radar-area" points="${area}"></polygon>
+        </svg>
+      </section>`;
+    }
+
+    function renderMindDetails(mind,attitude) {
+      const attitudeText = attitude
+        ? `${attitude.label}，${attitude.description}`
+        : "无自主立场";
+      return `<p><strong>智能与交互：</strong>${escapeHtml(mind.label)}；${escapeHtml(mind.interaction)}。</p>
+        <p><strong>态度：</strong>${escapeHtml(attitudeText)}。</p>`;
+    }
+
+    function renderMaterialVariants() {
+      const materials = Array.from(new Set(MATERIAL_POOL));
+      const body = materials.map(material=>
+        renderTermRow(material+" · 可选变体",materialVariantsFor(material))
+      ).join("");
+      return `<details class="axis-panel">
+        <summary>材质变体（物态 / 构成）</summary>
+        <div class="panel-content">${body}</div>
+      </details>`;
+    }
+
+    function createProfile(base,form,material,partFeature,limbConstruction,bodyDetails,faceDescription,colorProfile,surfacePattern,surfaceOptical) {
+      const variant = pick(materialVariantsFor(material));
+      const clauses = [materialClause(material,variant),morphologyClause(base,form)];
+      clauses.push(faceDescription);
+      if (partFeature) clauses.push(partFeature.build(form));
+      if (limbConstruction) clauses.push(limbConstruction.clause);
+      clauses.push(...bodyDetails.map(bodyDetailClause));
+      const sizeCm = pick(SIZE_VALUES_CM);
+      const sizeDimension = sizeDimensionFor(base,form);
+      const style = pick(STYLE_TRAITS);
+      const appearance = [colorClause(colorProfile),surfaceAppearanceClause(surfacePattern,surfaceOptical)]
+        .filter(Boolean).join("，");
+      const sentences = [
+        "它"+clauses.join("，")+"。",
+        "它的"+sizeDimension+"为"+sizeCm+"cm，整体风格偏"+style+"。",
+        "色调上，"+appearance+"。"
+      ];
+      return sentences.join("");
+    }
+
+    function generate() {
+      const base = pick(MORPHOLOGY_BASE_POOL);
+      const form = pick(base.forms);
+      const material = pick(MATERIAL_POOL);
+      const partFeature = base.kind==="animal"&&Math.random()<0.35
+        ? pick(PART_FEATURES)
+        : null;
+      const hasLimbFeature = !!partFeature&&partFeature.slots.includes("limbs");
+      const canHaveConstructedLimbs = ["animal","human"].includes(base.kind)&&!hasLimbFeature;
+      const limbConstruction = canHaveConstructedLimbs&&Math.random()<0.2
+        ? pick(LIMB_CONSTRUCTION_FEATURES)
+        : null;
+      const bodyDetails = pickBodyDetails(base,partFeature,limbConstruction);
+      const faceDescription = pickFaceDescription(base,partFeature);
+      const colorProfile = pickColorProfile();
+      const surfacePattern = Math.random()<0.35 ? pick(SURFACE_PATTERN_TRAITS) : null;
+      const surfaceOptical = Math.random()<0.35 ? pick(SURFACE_OPTICAL_TRAITS) : null;
+      const mind = pick(MIND_PROFILES);
+      const attitude = pickAttitude(mind);
+      const personalityStats = mind.attitudeGroup==="intentional" ? rollPersonalityStats() : null;
+      const appearance = createProfile(base,form,material,partFeature,limbConstruction,bodyDetails,faceDescription,colorProfile,surfacePattern,surfaceOptical);
+      const attitudeSummary = attitude
+        ? `${attitude.label}，${attitude.description}`
+        : "无自主立场";
+      const personalitySummary = personalityStats
+        ? PERSONALITY_STAT_NAMES.map(name=>{
+          const value = personalityStats[name];
+          const band = value<=2 ? 0 : value<=4 ? 1 : value<=6 ? 2 : value<=8 ? 3 : 4;
+          return `${name} ${value}/10（${PERSONALITY_STAT_DESCRIPTIONS[name][band]}）`;
+        }).join("；")
+        : "未生成（无自主立场）";
+      document.querySelector("#result .result-text").textContent = appearance;
+      document.getElementById("mind-details").innerHTML = renderMindDetails(mind,attitude);
+      document.getElementById("personality-radar").innerHTML =
+        personalityStats ? renderPersonalityRadar(personalityStats) : "";
+      return {
+        morphology:MORPHOLOGY_BASES.find(item=>item.kind===base.kind).label,
+        form,
+        material,
+        appearance,
+        mind:`${mind.label}；${mind.interaction}`,
+        attitude:attitudeSummary,
+        personality:personalitySummary
+      };
+    }
+
+    function renderAxes() {
+      const panels = [
+        renderTerms("整体形态（重复项代表更高权重）",MORPHOLOGY_BASE_POOL.map(base=>base.label)),
+        renderTerms("主体材质",MATERIAL_POOL),
+        renderMaterialVariants(),
+        ...MORPHOLOGY_BASES.map(renderMorphologyPanel),
+        renderTerms("尺寸档位（cm；测量维度按形态）",SIZE_VALUES_CM.map(value=>value+"cm")),
+        renderTerms("部位组合模板（动物主体可选）",PART_FEATURES.map(feature=>feature.label)),
+        renderTerms("构造肢体特征",LIMB_CONSTRUCTION_FEATURES.map(feature=>feature.label)),
+        renderFaceProfiles(),
+        ...FACE_FEATURE_AXES.map(renderFaceFeatureAxis),
+        renderBodyPartDetails(),
+        renderTerms("智能与交互层级",MIND_PROFILES.map(profile=>profile.label+"："+profile.interaction)),
+        renderTerms("态度（重复项代表更高权重）",[...REACTIVE_ATTITUDES,...INTENTIONAL_ATTITUDE_POOL].map(attitude=>attitude.label+"："+attitude.description)),
+        renderTerms("性格雷达维度（1-10）",PERSONALITY_STAT_NAMES),
+        renderTerms("主色",COLOR_POOL),
+        renderTerms("副色（可选）",COLOR_POOL),
+        renderTerms("表面花纹",SURFACE_PATTERN_TRAITS.map(trait=>trait.label)),
+        renderTerms("表面光泽 / 透光性",SURFACE_OPTICAL_TRAITS.map(trait=>trait.label)),
+        renderTerms("整体风格",STYLE_TRAITS)
+      ];
+      document.getElementById("axes").innerHTML = panels.join("");
+    }
+
+    function getGeneratorWordBank() {
+      return [
+        {label:"整体形态",items:MORPHOLOGY_BASES.map(base=>base.label)},
+        {label:"主体材质",items:MATERIAL_POOL},
+        {label:"材质变体",items:Array.from(new Set(MATERIAL_POOL)).flatMap(material=>
+          materialVariantsFor(material).map(variant=>`${material}：${variant}`)
+        )},
+        ...MORPHOLOGY_BASES.map(base=>({
+          label:base.label+"细分",
+          items:base.groups
+            ? base.groups.flatMap(group=>group.forms.map(form=>`${group.label}：${form}`))
+            : base.forms.slice()
+        })),
+        {label:"尺寸档位",items:SIZE_VALUES_CM.map(value=>`${value} cm`)},
+        {label:"部位组合模板",items:PART_FEATURES.map(feature=>feature.label)},
+        {label:"构造肢体特征",items:LIMB_CONSTRUCTION_FEATURES.map(feature=>feature.label)},
+        {label:"面部状态",items:Object.values(FACE_PROFILES).flat().map(profile=>profile.clause)},
+        {label:"面部局部特征",items:FACE_FEATURE_AXES.flatMap(axis=>axis.terms.map(term=>
+          bodyDetailClause({label:"头面部",detail:term})
+        ))},
+        {label:"身体局部细节",items:Object.entries(BODY_PART_DETAILS).flatMap(([kind,groups])=>
+          groups.flatMap(group=>group.terms.map(term=>`${BODY_KIND_LABELS[kind]}·${group.label}：${term}`))
+        )},
+        {label:"智能与交互",items:MIND_PROFILES.map(profile=>`${profile.label}：${profile.interaction}`)},
+        {label:"反应态度",items:REACTIVE_ATTITUDES.map(attitude=>`${attitude.label}：${attitude.description}`)},
+        {label:"自主态度",items:INTENTIONAL_ATTITUDES.map(attitude=>`${attitude.label}：${attitude.description}`)},
+        {label:"性格评估维度",items:PERSONALITY_STAT_NAMES},
+        {label:"性格描述",items:Object.values(PERSONALITY_STAT_DESCRIPTIONS).flat()},
+        {label:"颜色",items:COLOR_POOL},
+        {label:"表面花纹",items:SURFACE_PATTERN_TRAITS.map(trait=>trait.label)},
+        {label:"表面光泽与透光性",items:SURFACE_OPTICAL_TRAITS.map(trait=>trait.label)},
+        {label:"整体风格",items:STYLE_TRAITS}
+      ];
+    }
+
+    function handleEventGeneratorRequest(event) {
+      const request = event.data;
+      if (!EVENT_EMBED_MODE||event.source!==window.parent||!request||
+          request.type!=="acb.generator.request"||request.generator!=="npc"||
+          typeof request.requestId!=="string") return;
+      try {
+        let result;
+        if (request.action==="generate") result = generate();
+        else if (request.action==="vocabulary") result = getGeneratorWordBank();
+        else throw new Error("未知请求："+request.action);
+        window.parent.postMessage({
+          type:"acb.generator.response",
+          generator:"npc",
+          requestId:request.requestId,
+          result
+        },"*");
+      } catch (error) {
+        window.parent.postMessage({
+          type:"acb.generator.response",
+          generator:"npc",
+          requestId:request.requestId,
+          error:error.message
+        },"*");
+      }
+    }
+
+    function filterTerms() {
+      const query = document.getElementById("search").value.trim().toLocaleLowerCase();
+      document.querySelectorAll(".axis-panel").forEach(panel=>{
+        const rows = Array.from(panel.querySelectorAll(".field-row"));
+        let visible = 0;
+        rows.forEach(row=>{
+          const label = row.querySelector(".field-label");
+          const labelMatches = !!query && label && label.textContent.toLocaleLowerCase().includes(query);
+          const terms = Array.from(row.querySelectorAll(".term"));
+          terms.forEach(term=>{
+            term.hidden = !!query && !labelMatches && !term.textContent.toLocaleLowerCase().includes(query);
+            if (!term.hidden) visible++;
+          });
+          row.hidden = !!query && !labelMatches && terms.every(term=>term.hidden);
+        });
+        const summaryMatches = !!query && panel.querySelector("summary").textContent.toLocaleLowerCase().includes(query);
+        if (summaryMatches) {
+          rows.forEach(row=>{
+            row.hidden = false;
+            row.querySelectorAll(".term").forEach(term=>term.hidden=false);
+          });
+          visible = 1;
+        }
+        panel.hidden = !!query && visible===0;
+        if (query && visible) panel.open = true;
+      });
+    }
+
+    document.getElementById("search").addEventListener("input",filterTerms);
+    renderAxes();
+    if (EVENT_EMBED_MODE) {
+      window.addEventListener("message",handleEventGeneratorRequest);
+    } else {
+      document.getElementById("roll").addEventListener("click",generate);
+      generate();
+    }
+  </script>
+</body>
+</html>

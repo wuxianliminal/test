@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>事件与任务生成器｜基础测试</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, "Microsoft YaHei", sans-serif;
+      background: #10131b;
+      color: #edf0f7;
+      --panel: #191e2a;
+      --line: #343c4d;
+      --muted: #aab3c4;
+      --accent: #a9d8ff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.65; }
+    main { width: min(860px, 100%); margin: 0 auto; padding: 28px 18px 56px; }
+    h1 { margin: 0 0 6px; font-size: 1.55rem; }
+    h2 { margin: 0; font-size: 1.05rem; }
+    p { margin: 0; }
+    .eyebrow { color: var(--accent); font-size: .78rem; letter-spacing: .12em; }
+    .intro, .note { color: var(--muted); font-size: .9rem; }
+    .intro { margin-bottom: 20px; }
+    .controls { display: flex; align-items: end; gap: 12px; margin: 18px 0; }
+    .generation-error { color: #ffb4ab; }
+    label { display: grid; gap: 5px; color: var(--muted); font-size: .85rem; }
+    select, button { min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+    select { min-width: 220px; background: var(--panel); color: inherit; }
+    button { background: #273449; color: #fff; cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .card { margin-top: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+    .badge { padding: 3px 8px; border: 1px solid #53617a; border-radius: 999px; color: var(--accent); font-size: .78rem; white-space: nowrap; }
+    .field-list { margin: 0; }
+    .field-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+    .field-row:first-child { border-top: 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    .designer-reference { border-color: #786443; background: #201e1a; }
+    .warning { margin: 0 0 8px; color: #e6cc9d; font-size: .88rem; }
+    .ai-rule { border-left: 3px solid var(--accent); padding-left: 12px; }
+    .word-bank { padding: 0; }
+    .word-bank > summary { padding: 15px 16px; cursor: pointer; font-weight: 700; }
+    .word-bank-content { padding: 0 16px 16px; }
+    .word-bank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .word-group { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
+    .word-group summary { color: var(--accent); font-size: .88rem; cursor: pointer; }
+    .word-group p { margin-top: 6px; color: var(--muted); font-size: .83rem; overflow-wrap: anywhere; }
+    .links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; font-size: .88rem; }
+    a { color: var(--accent); }
+    .note { margin-top: 16px; }
+    @media (max-width: 560px) {
+      main { padding: 20px 14px 40px; }
+      .controls { align-items: stretch; flex-direction: column; }
+      select, button { width: 100%; }
+      .field-row { grid-template-columns: 1fr; gap: 2px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">独立试作 / 事件档案 → 任务派单</p>
+      <h1>事件与任务生成器</h1>
+      <p class="intro">抽取现实异常及处置阶段，并接入完整梦境场景与非人实体生成器。</p>
+    </header>
+
+    <section class="controls" aria-label="生成设置">
+      <label for="event-kind">事件类型
+        <select id="event-kind">
+          <option value="random">随机（五类等概率）</option>
+          <option value="crossing">新跨越者</option>
+          <option value="weakening">现实异常调查</option>
+          <option value="prebreach">破壁前兆／预先封锁</option>
+          <option value="breach">确认破壁事件</option>
+          <option value="emanation">逸散事件</option>
+        </select>
+      </label>
+      <button id="generate" type="button" disabled>生成事件与任务</button>
+    </section>
+    <p class="generation-error" id="generation-error" role="alert"></p>
+
+    <section class="card" aria-labelledby="incident-heading">
+      <div class="card-head">
+        <h2 id="incident-heading">管控局已知</h2>
+        <span class="badge" id="priority"></span>
+      </div>
+      <dl class="field-list" id="incident-fields"></dl>
+    </section>
+
+    <section class="card" aria-labelledby="investigation-heading">
+      <div class="card-head"><h2 id="investigation-heading">任务中需探查</h2></div>
+      <dl class="field-list" id="investigation-fields"></dl>
+    </section>
+
+    <section class="card designer-reference" aria-labelledby="truth-heading">
+      <div class="card-head">
+        <h2 id="truth-heading">设计者参考｜预抽隐藏事实</h2>
+        <span class="badge">不可当作开场情报</span>
+      </div>
+      <p class="warning">人数、实际范围、完整梦境场景及实体档案在生成时确定，仅供作者与 AI 参考。</p>
+      <dl class="field-list" id="truth-fields"></dl>
+    </section>
+
+    <section class="card" aria-labelledby="task-heading">
+      <div class="card-head"><h2 id="task-heading">派单任务</h2></div>
+      <dl class="field-list" id="task-fields"></dl>
+    </section>
+
+    <section class="card" aria-labelledby="ai-rule-heading">
+      <div class="card-head"><h2 id="ai-rule-heading">AI 写作约束</h2></div>
+      <p class="ai-rule" id="ai-rule">开场只向玩家提供“管控局已知”部分。隐藏事实和生成的梦境／实体档案不得视为已知，也不得在开场直接透露；只有完成对应的复测、搜寻、进入或接触后，才逐项揭示。失物是非现实次生物类别，并非普通遗失物；次生物不默认敌对。</p>
+    </section>
+
+    <details class="card word-bank">
+      <summary>当前词条库（事件、完整场景与实体）</summary>
+      <div class="word-bank-content">
+        <div class="word-bank-grid" id="word-bank-grid"></div>
+      </div>
+    </details>
+
+    <p class="note">场景与实体由对应独立生成器原词库抽取；实体描述、智能层级与态度会一并纳入隐藏事实。</p>
+    <nav class="links" aria-label="相关生成器">
+      <a href="梦境场景抽取测试.html" target="_blank" rel="noopener">梦境场景生成器</a>
+      <a href="非人NPC抽取测试.html" target="_blank" rel="noopener">非人 NPC 生成器</a>
+    </nav>
+    <div id="embedded-generators" hidden aria-hidden="true"></div>
+  </main>
+
+  <script>
+    "use strict";
+
+    const GAME_EMBED_MODE = new URLSearchParams(location.search).get("game-embed") === "1";
+    const EVENT_TYPES = [
+      {key:"crossing",label:"新跨越者事件",description:"新异梦坐标出现，需要搜寻并评估当事人。"},
+      {key:"weakening",label:"现实异常调查",description:"局部现实水平下降或波动，尚无明确破壁证据。"},
+      {key:"prebreach",label:"破壁前兆",description:"现实水平逼近裂隙阈值，尚未确认裂隙形成。"},
+      {key:"breach",label:"确认破壁事件",description:"裂隙形成，非现实区域开始覆盖现实。"},
+      {key:"emanation",label:"逸散事件",description:"次生物或失物意外进入现实。"}
+    ];
+    const REAL_LOCATIONS = [
+      {label:"闹市商业街",density:"人流密集",crowd:"high"},
+      {label:"地铁站换乘通道",density:"人流密集",crowd:"high"},
+      {label:"居民区公寓",density:"人流较多",crowd:"medium"},
+      {label:"学校周边",density:"随时段变化",crowd:"medium"},
+      {label:"医院附近",density:"人流持续",crowd:"high"},
+      {label:"工业园区",density:"作业人员集中",crowd:"medium"},
+      {label:"城郊仓储区",density:"人流稀少",crowd:"low"},
+      {label:"郊区公路",density:"过往车辆零散",crowd:"low"},
+      {label:"郊外林地边缘",density:"人流极少",crowd:"low"}
+    ];
+    const EVENT_RANGES = [
+      {key:"room",label:"单一房间或封闭区域",maxPeople:4},
+      {key:"building",label:"单栋建筑",maxPeople:12},
+      {key:"street",label:"一段街道或通道",maxPeople:30},
+      {key:"blocks",label:"相邻数个街区",maxPeople:80}
+    ];
+    const INITIAL_SCOPE_REPORTS = {
+      crossing:[
+        "暂按当事人最后出现点及相邻通道搜寻，异梦坐标范围未确认",
+        "先检查坐标信号附近的一处建筑，实际影响范围待测",
+        "搜寻范围暂覆盖事发点附近道路，尚未确认当事人是否仍在现场"
+      ],
+      weakening:[
+        "先复测读数异常点及相邻空间，暂不按破壁区域处理",
+        "异常读数分布于单栋建筑，需确认是否为设备误差",
+        "先设置临时观察点，读数变化范围尚未确认"
+      ],
+      prebreach:[
+        "先按读数异常点外围设置预警线，暂未发现可确认裂隙",
+        "监测点接近裂隙阈值，建议预先疏散相邻区域",
+        "先封控异常区域入口并进行外围复测，不安排盲目进入"
+      ],
+      breach:[
+        "先按一栋建筑及周边通道设置外围警戒，覆盖边界未测",
+        "目击报告称异常可能延伸至相邻街道，尚未完成测绘",
+        "暂按单一建筑封控，监测范围仍在扩大确认中"
+      ],
+      emanation:[
+        "按最后一次目击地点周边暂时划定警戒区，目标行踪不明",
+        "监控只覆盖事发地点附近，目标活动范围尚未确认",
+        "先检查事发场所及相邻通道，进入路径待核"
+      ]
+    };
+    const PEOPLE_REPORTS = [
+      {key:"none",text:"目前未收到受困或失联报告，现场清点未完成"},
+      {key:"trapped",text:"收到求助或受困迹象，人数与准确位置尚未核实"},
+      {key:"missing",text:"有人员失联报告，数量及最后位置尚未确认"},
+      {key:"evacuating",text:"现场外围开始疏散，人员清点尚未完成"},
+      {key:"unknown",text:"目前没有有效人员情报，需现场确认"}
+    ];
+    const CROSSING_CASES = [
+      {
+        key:"unlocated",
+        known:"监测到新异梦坐标，尚未定位对应人员",
+        truth:"当事人仍在事发区域附近，尚未与管控局接触"
+      },
+      {
+        key:"located",
+        known:"已找到一名疑似跨越者，沟通与身体状况待评估",
+        truth:"当事人已定位，能够正常沟通，异梦信息尚未完整记录"
+      },
+      {
+        key:"contacted",
+        known:"当事人已主动联系，尚未完成身份与异梦评估",
+        truth:"当事人已安全离开事发点，正在等待管控局联络"
+      }
+    ];
+    const CROSSING_READINGS = [
+      "附近读数暂未见持续下降",
+      "记录到短时波动，原因待确认",
+      "监测数据不足，是否伴随现实变化尚不明确"
+    ];
+    const CROSSING_REALITY_TRUTHS = [
+      "当事人附近读数短暂降至约 0.92，随后恢复，未形成裂隙",
+      "局部读数最低约 0.84，波动范围未超出当事人活动区域，未形成裂隙",
+      "未发现持续性现实下降，坐标变化只与当事人相关，也未形成裂隙"
+    ];
+    const WEAKENING_REALITY_TRUTHS = [
+      "读数最低约 0.91，短时下降后恢复，未形成裂隙",
+      "读数最低约 0.86，近十分钟缓慢下降，尚未形成裂隙或非现实物质溢出",
+      "读数最低约 0.89，异常在相邻监测点间移动，未形成稳定裂隙"
+    ];
+    const PREBREACH_REALITY_TRUTHS = [
+      "读数最低约 0.68，仍在缓慢下降，但尚未形成裂隙",
+      "读数最低约 0.64，多点波动接近裂隙阈值，未发现破壁",
+      "读数最低约 0.71，暂时稳定；边界影像出现短暂错位，尚未形成裂隙"
+    ];
+    const EMANATION_REALITY_TRUTHS = [
+      "目标附近读数下降，影响范围随目标移动",
+      "进入点读数下降，目标离开后逐步恢复",
+      "仅目标近旁出现局部变化，未形成稳定覆盖区"
+    ];
+    const BREACH_CRACK_READINGS = [0.58,0.60,0.62];
+    const BREACH_COVERED_READINGS = [0.78,0.80,0.82];
+    const EMANATION_TARGETS = ["基准次生物","梦境失物"];
+    const REALITY_REFERENCE = [
+      "正常现实约 1.0",
+      "裂隙附近约 0.6",
+      "梦境覆盖区域约 0.8"
+    ];
+    let WORD_BANKS = [
+      {label:"事件类型",items:EVENT_TYPES.map(item=>`${item.label}：${item.description}`)},
+      {label:"现实地点与人流",items:REAL_LOCATIONS.map(item=>`${item.label}（${item.density}）`)},
+      {label:"影响范围与实际人数上限",items:EVENT_RANGES.map(item=>`${item.label}：0–${item.maxPeople} 人`)},
+      {label:"初步范围报告",items:Object.values(INITIAL_SCOPE_REPORTS).flat()},
+      {label:"管控局人员报告",items:PEOPLE_REPORTS.map(item=>item.text)},
+      {label:"跨越者初始情报",items:CROSSING_CASES.map(item=>item.known)},
+      {label:"跨越者隐藏情况",items:CROSSING_CASES.map(item=>item.truth)},
+      {label:"现实强度参考",items:REALITY_REFERENCE},
+      {label:"跨越者读数报告",items:CROSSING_READINGS},
+      {label:"跨越者隐藏读数",items:CROSSING_REALITY_TRUTHS},
+      {label:"现实异常调查隐藏读数",items:WEAKENING_REALITY_TRUTHS},
+      {label:"破壁前兆隐藏读数",items:PREBREACH_REALITY_TRUTHS},
+      {label:"逸散目标类型",items:EMANATION_TARGETS},
+      {label:"逸散隐藏读数",items:EMANATION_REALITY_TRUTHS},
+      {label:"破壁裂隙读数",items:BREACH_CRACK_READINGS.map(value=>value.toFixed(2))},
+      {label:"破壁覆盖区读数",items:BREACH_COVERED_READINGS.map(value=>value.toFixed(2))}
+    ];
+
+    const pick = values => {
+      if (!values.length) throw new Error("抽取列表为空");
+      return values[Math.floor(Math.random() * values.length)];
+    };
+
+    function randomInt(minimum,maximum) {
+      if (minimum > maximum) throw new Error("人数范围无效");
+      return Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
+    }
+
+    function getPeopleCap(range,location) {
+      const densityFactor = {high:1,medium:.65,low:.35}[location.crowd];
+      if (densityFactor === undefined) throw new Error("未知地点人流等级："+location.crowd);
+      return Math.max(1,Math.floor(range.maxPeople * densityFactor));
+    }
+
+    function makePeopleTruth(range,location,report) {
+      const maximum = getPeopleCap(range,location);
+      const minimum = ["trapped","missing","evacuating"].includes(report.key) ? 1 : 0;
+      const total = randomInt(minimum,maximum);
+      let trapped = 0;
+      let missing = 0;
+      if (report.key === "trapped") {
+        trapped = randomInt(1,total);
+        missing = randomInt(0,total-trapped);
+      } else if (report.key === "missing") {
+        missing = randomInt(1,total);
+        trapped = randomInt(0,total-missing);
+      } else if (report.key === "unknown") {
+        trapped = randomInt(0,total);
+        missing = randomInt(0,total-trapped);
+      }
+      return {total,trapped,missing,safe:total-trapped-missing,cap:maximum};
+    }
+
+    function getKnownEventBrief(type) {
+      if (type.key === "crossing") {
+        return "监测记录到新的异梦坐标，报告指向一名可能出现的新跨越者；周边是否受到影响仍待核实。";
+      }
+      if (type.key === "weakening") {
+        return "多个监测点出现现实水平异常下降，但尚未发现可确认裂隙或非现实物质溢出；异常原因待查。";
+      }
+      if (type.key === "prebreach") {
+        return "读数逼近裂隙阈值并伴随边界影像异常；目前尚未确认裂隙形成，建议按前兆事件处置。";
+      }
+      if (type.key === "breach") {
+        return "已确认裂隙形成，非现实物质溢出并开始覆盖现实；覆盖范围尚未完整测定。";
+      }
+      return "目击与监控报告提示有次生物或失物进入现实；目标身份、位置与行为尚未核实。";
+    }
+
+    function getKnownRealityReading(type) {
+      if (type.key === "breach") {
+        return "裂隙附近读数约 0.6；覆盖区域约 0.8，具体边界尚待测绘。";
+      }
+      if (type.key === "crossing") return pick(CROSSING_READINGS);
+      if (type.key === "weakening") {
+        return "监测点读数约 0.86–0.94；测量趋势与设备误差尚待复核。";
+      }
+      if (type.key === "prebreach") {
+        return "监测点读数约 0.64–0.72，接近裂隙阈值；尚无确认裂隙影像。";
+      }
+      return "目标附近出现局部读数异常，具体数值与范围尚未复测。";
+    }
+
+    function makeRealityTruth(type) {
+      if (type.key === "breach") {
+        const crack = pick(BREACH_CRACK_READINGS);
+        const covered = pick(BREACH_COVERED_READINGS);
+        return `裂隙处约 ${crack.toFixed(2)}；梦境覆盖区约 ${covered.toFixed(2)}。`;
+      }
+      if (type.key === "crossing") return pick(CROSSING_REALITY_TRUTHS);
+      if (type.key === "weakening") return pick(WEAKENING_REALITY_TRUTHS);
+      if (type.key === "prebreach") return pick(PREBREACH_REALITY_TRUTHS);
+      return pick(EMANATION_REALITY_TRUTHS);
+    }
+
+    function getPeopleTruthSummary(people) {
+      return `实际在场 ${people.total} 人；受困 ${people.trapped} 人、失联 ${people.missing} 人、已安全或可联系 ${people.safe} 人。`;
+    }
+
+    function getInvestigationRows(type,peopleReport,entity,crossingCase) {
+      const rows = [
+        ["人员清点",peopleReport.key === "trapped" || peopleReport.key === "missing"
+          ? "现场搜寻和救助后，确认实际受困、失联及已安全人数。"
+          : "完成现场清点后，确认实际在场人数及是否有人受困。"],
+        ["边界与读数",type.key === "weakening"
+          ? "使用备用设备复测，确认下降趋势是否持续、是否逼近裂隙阈值。"
+          : type.key === "prebreach"
+            ? "在预警线外持续复测，确认读数变化及裂隙是否形成；未经许可不得进入。"
+            : "完成多点测量后，确认真实影响范围、现实水平及是否仍在变化。"],
+        ["现场异常",type.key === "weakening"
+          ? "核对读数异常点的影像与环境，判断是否存在非现实影响。"
+          : "核对影像并进行实地观察后，确认相关景象是否真实存在。"]
+      ];
+      if (type.key === "crossing") {
+        rows.push(["跨越者状态","找到当事人并完成交流或评估后，确认其实际状态及异梦信息。"]);
+      } else if (type.key === "weakening" || type.key === "prebreach") {
+        rows.push(["异常来源","复核监测设备、现场痕迹与梦境线索后，判断异常性质及是否正在发展。"]);
+      } else {
+        rows.push(["非人目标",entity
+          ? "持续观察或接触后，确认目标身份、行为与沟通可能。"
+          : "排查覆盖区或目标路径后，确认是否存在其他非现实个体。"]);
+      }
+      if (type.key === "crossing" && crossingCase.key === "unlocated") {
+        rows.push(["坐标来源","追踪信号并核对目击记录后，确认当事人的实际位置。"]);
+      }
+      return rows;
+    }
+
+    function getTaskPlan(type,peopleReport) {
+      const tasks = [];
+      if (peopleReport.key === "trapped") {
+        tasks.push(type.key === "prebreach" || type.key === "weakening"
+          ? "核实求助信息，先从安全侧定位；未经评估不得越过当前警戒线。"
+          : "核实求助信息，优先搜寻可能受困人员。");
+      } else if (peopleReport.key === "missing") {
+        tasks.push(type.key === "prebreach" || type.key === "weakening"
+          ? "核对失联信息并从安全侧搜索，不越过预警边界。"
+          : "核对失联信息，并搜索最后出现地点周边。");
+      } else if (peopleReport.key === "evacuating") {
+        tasks.push("协助周边人员撤离，并完成现场清点。");
+      } else {
+        tasks.push("完成现场清点，确认是否有受困或失联人员。");
+      }
+      if (type.key === "crossing") {
+        tasks.push("确认跨越者身份与安全状态，记录异梦线索并安排评估。");
+      } else if (type.key === "weakening") {
+        tasks.push("派出监测小组使用备用设备复测，确认读数是否持续下降。");
+        tasks.push("必要时设置临时警戒并准备增援；尚无裂隙证据前不按已破壁进入。");
+      } else if (type.key === "prebreach") {
+        tasks.push("预先封锁异常点外围，疏散可能受影响人员并布置连续监测。");
+        tasks.push("只从安全边界进行初步探查；确认裂隙形成后再升级为破壁处置。");
+      } else if (type.key === "breach") {
+        tasks.push("建立外围警戒，测量并标记覆盖边界；变化扩大时申请增援。");
+        tasks.push("进入覆盖区前确认回收方案，救援行动按现场风险与指挥安排执行。");
+      } else {
+        tasks.push("保护周边公众，确认目标活动范围并记录其行为。");
+        tasks.push("评估沟通、隔离或收容条件，不预设次生物均具敌意。");
+      }
+      return tasks;
+    }
+
+    function getPriority(type,peopleReport,location,crossingCase) {
+      const rescueReported = peopleReport.key === "trapped" || peopleReport.key === "missing";
+      if (type.key === "prebreach") return rescueReported ? "预封控+救援评估" : "预先封锁";
+      if (type.key === "breach") return rescueReported ? "破壁救援" : "紧急出勤";
+      if (rescueReported) return "紧急评估";
+      if (type.key === "weakening") return location.crowd === "high" ? "现场监测" : "初步探查";
+      if (peopleReport.key === "evacuating" && location.crowd === "high") return "紧急出勤";
+      if (type.key === "emanation" && location.crowd === "high") return "现场处置";
+      if (peopleReport.key === "evacuating") return "现场处置";
+      if (type.key === "crossing" && crossingCase.key === "unlocated") return "搜寻与接触";
+      return "调查与评估";
+    }
+
+    function getInitialScope(type) {
+      return pick(INITIAL_SCOPE_REPORTS[type.key]);
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      })[character]);
+    }
+
+    function renderRows(elementId, rows) {
+      document.getElementById(elementId).innerHTML = rows.map(([label,value]) =>
+        `<div class="field-row"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`
+      ).join("");
+    }
+
+    const EMBEDDED_GENERATORS = {};
+    const pendingGeneratorRequests = new Map();
+    let requestSequence = 0;
+
+    function renderWordBank() {
+      document.getElementById("word-bank-grid").innerHTML = WORD_BANKS.map(group =>
+        `<details class="word-group"><summary>${escapeHtml(group.label)}（${group.items.length} 项）</summary><p>${group.items.map(escapeHtml).join("、")}</p></details>`
+      ).join("");
+    }
+
+    function createEmbeddedGenerator(name,fileName) {
+      const frame = document.createElement("iframe");
+      frame.hidden = true;
+      frame.title = `${name}完整词条生成器`;
+      const ready = new Promise((resolve,reject) => {
+        const timeout = window.setTimeout(()=>reject(new Error(`${name}页面加载超时`)),15000);
+        frame.addEventListener("load",()=>{
+          window.clearTimeout(timeout);
+          resolve();
+        },{once:true});
+        frame.addEventListener("error",()=>{
+          window.clearTimeout(timeout);
+          reject(new Error(`${name}页面无法加载`));
+        },{once:true});
+      });
+      frame.src = new URL(`${fileName}?event-embed=1`,document.baseURI).href;
+      document.getElementById("embedded-generators").appendChild(frame);
+      return {frame,ready};
+    }
+
+    function embeddedGenerator(generator) {
+      if (EMBEDDED_GENERATORS[generator]) return EMBEDDED_GENERATORS[generator];
+      if (generator==="human-npc") {
+        EMBEDDED_GENERATORS[generator]=createEmbeddedGenerator("普通 NPC","普通NPC抽取测试.html");
+        return EMBEDDED_GENERATORS[generator];
+      }
+      return null;
+    }
+
+    function handleGeneratorResponse(event) {
+      const response = event.data;
+      if (!response||response.type!=="acb.generator.response"||
+          typeof response.requestId!=="string") return;
+      const pending = pendingGeneratorRequests.get(response.requestId);
+      if (!pending||event.source!==pending.frame.contentWindow||
+          response.generator!==pending.generator) return;
+      window.clearTimeout(pending.timeout);
+      pendingGeneratorRequests.delete(response.requestId);
+      if (response.error) pending.reject(new Error(response.error));
+      else pending.resolve(response.result);
+    }
+
+    window.addEventListener("message",handleGeneratorResponse);
+
+    function requestGenerator(generator,action,options={}) {
+      const engine = embeddedGenerator(generator);
+      if (!engine) return Promise.reject(new Error(`未加载${generator}生成器`));
+      return engine.ready.then(()=>new Promise((resolve,reject) => {
+        const requestId = `event-${Date.now()}-${++requestSequence}`;
+        const timeout = window.setTimeout(()=>{
+          pendingGeneratorRequests.delete(requestId);
+          reject(new Error(`${generator}生成器响应超时`));
+        },20000);
+        pendingGeneratorRequests.set(requestId,{generator,frame:engine.frame,resolve,reject,timeout});
+        engine.frame.contentWindow.postMessage(Object.assign({
+          type:"acb.generator.request",
+          generator,
+          action,
+          requestId
+        },options),"*");
+      }));
+    }
+
+    async function initializeEmbeddedGenerators() {
+      EMBEDDED_GENERATORS.scene = createEmbeddedGenerator("梦境场景","梦境场景抽取测试.html");
+      EMBEDDED_GENERATORS.npc = createEmbeddedGenerator("非人 NPC","非人NPC抽取测试.html");
+      await Promise.all(Object.values(EMBEDDED_GENERATORS).map(engine=>engine.ready));
+      const [sceneBank,npcBank] = await Promise.all([
+        requestGenerator("scene","vocabulary"),
+        requestGenerator("npc","vocabulary")
+      ]);
+      if (!Array.isArray(sceneBank)||!Array.isArray(npcBank)) {
+        throw new Error("完整生成器没有返回有效词条库");
+      }
+      WORD_BANKS = WORD_BANKS.concat(sceneBank,npcBank);
+      renderWordBank();
+      document.getElementById("generate").disabled = false;
+    }
+
+    async function generate(requestedType) {
+      const selectedType = requestedType === undefined
+        ? document.getElementById("event-kind").value
+        : requestedType;
+      const type = selectedType === "random"
+        ? pick(EVENT_TYPES)
+        : EVENT_TYPES.find(item => item.key === selectedType);
+      if (!type) throw new Error(`未知事件类型：${selectedType}`);
+
+      const location = pick(REAL_LOCATIONS);
+      const peopleReport = pick(PEOPLE_REPORTS);
+      const range = pick(EVENT_RANGES);
+      const peopleTruth = makePeopleTruth(range,location,peopleReport);
+      const crossingCase = type.key === "crossing" ? pick(CROSSING_CASES) : null;
+      const initialScope = getInitialScope(type);
+      const hasEntity = type.key === "emanation" || (type.key === "breach" && Math.random() < 0.4);
+      const [scene,entity] = await Promise.all([
+        requestGenerator("scene","generate"),
+        hasEntity ? requestGenerator("npc","generate") : Promise.resolve(null)
+      ]);
+      const targetKind = type.key === "emanation" ? pick(EMANATION_TARGETS) : "";
+      const tasks = getTaskPlan(type,peopleReport);
+      const priority = getPriority(type,peopleReport,location,crossingCase);
+
+      document.getElementById("priority").textContent = priority;
+      const incidentRows = [
+        ["事件类型",type.label],
+        ["初始情报",getKnownEventBrief(type)],
+        ["现实地点",`${location.label}（${location.density}）`],
+        ["初步范围判断",initialScope],
+        ["人员报告",peopleReport.text],
+        ...(crossingCase ? [["跨越者情报",crossingCase.known]] : []),
+        ["现实读数",getKnownRealityReading(type)]
+      ];
+      renderRows("incident-fields",incidentRows);
+
+      const investigationRows = getInvestigationRows(type,peopleReport,entity,crossingCase);
+      renderRows("investigation-fields",investigationRows);
+
+      const truthRows = [
+        ["实际影响范围",range.label],
+        ["影响范围人数上限",`${peopleTruth.cap} 人（按${location.density}折算；范围基础上限 ${range.maxPeople} 人）`],
+        ["实际人员情况",getPeopleTruthSummary(peopleTruth)],
+        ["现实强度真相",makeRealityTruth(type)],
+        ["完整梦境场景",scene.text]
+      ];
+      if (crossingCase) truthRows.push(["跨越者实际情况",crossingCase.truth]);
+      if (entity) {
+        truthRows.push(
+          ["非人目标类别",targetKind || "破壁覆盖区内出现的非现实存在"],
+          ["实体形态",`${entity.morphology}｜${entity.form}`],
+          ["实体材质",entity.material],
+          ["完整外观档案",entity.appearance],
+          ["智能与交互",entity.mind],
+          ["态度",entity.attitude],
+          ["人格评估",entity.personality]
+        );
+      } else if (type.key === "breach") {
+        truthRows.push(["非人实体","本次预抽结果：覆盖区内未发现额外非人实体。"]);
+      } else if (type.key === "weakening" || type.key === "prebreach") {
+        truthRows.push(["实体与物质","本次事件未预设非现实实体或物质进入现实；异常仍处于现实读数阶段。"]);
+      }
+      renderRows("truth-fields",truthRows);
+
+      const taskRows = [
+        ["建议任务",tasks.map((task,index)=>`${index + 1}. ${task}`).join(" ")],
+        ["处置原则","先保护公众并核实现场情况；未完成对应调查前，不将隐藏事实视为已知。"]
+      ];
+      renderRows("task-fields",taskRows);
+
+      const serializeRows = rows => rows.map(([label,value]) => `${label}：${value}`).join("\n");
+      return {
+        title:`${type.label} · ${location.label}`,
+        eventType:type.label,
+        priority,
+        known:serializeRows(incidentRows),
+        investigation:serializeRows(investigationRows),
+        hiddenTruth:serializeRows(truthRows),
+        tasks:serializeRows(taskRows),
+        aiRule:document.getElementById("ai-rule").textContent
+      };
+    }
+
+    async function runGenerate() {
+      const errorElement = document.getElementById("generation-error");
+      const button = document.getElementById("generate");
+      button.disabled = true;
+      try {
+        await generate();
+        errorElement.textContent = "";
+      } catch (error) {
+        errorElement.textContent = `生成失败：${error.message}`;
+        console.error(error);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    let generatorInitializationError = null;
+    const generatorInitialization = initializeEmbeddedGenerators()
+      .then(()=>GAME_EMBED_MODE ? null : runGenerate())
+      .catch(error=>{
+        generatorInitializationError = error;
+        document.getElementById("generation-error").textContent = `完整生成器加载失败：${error.message}`;
+        console.error(error);
+      });
+    document.getElementById("generate").addEventListener("click",runGenerate);
+
+    async function handleCaseGenerationRequest(event) {
+      const request = event.data;
+      const isCase=request && request.type==="acb.case-generator.request";
+      const isMaterial=request && request.type==="acb.material-generator.request";
+      if (!GAME_EMBED_MODE || event.source !== window.parent || !request ||
+          (!isCase&&!isMaterial) || typeof request.requestId !== "string") return;
+      const response = {
+        type:isCase?"acb.case-generator.response":"acb.material-generator.response",
+        requestId:request.requestId
+      };
+      try {
+        await generatorInitialization;
+        if (generatorInitializationError) throw generatorInitializationError;
+        if (isCase) response.result = await generate(request.eventType);
+        else {
+          if (!["scene","npc","human-npc"].includes(request.generator) || request.action!=="generate") {
+            throw new Error("不支持的素材生成请求");
+          }
+          response.result = await requestGenerator(request.generator,request.action,{subject:request.subject});
+        }
+      } catch (error) {
+        response.error = error instanceof Error ? error.message : String(error);
+      }
+      window.parent.postMessage(response,"*");
+    }
+
+    if (GAME_EMBED_MODE) window.addEventListener("message",handleCaseGenerationRequest);
+  </script>
+</body>
+</html>

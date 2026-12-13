@@ -341,7 +341,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
   (function () {
     "use strict";
     const key = "acb-night-terminal-prototype-v1";
-    const ui = { screen: "welcome", tab: "today", detail: "", place: "", message: "", chatDrafts:{}, result: "", sceneNotice:"", feedbackArea:"", noteResult:"", error: "", storageWarning: "", backTab:"today", personId:"", personBack:"people", personDialogBack:"", staffId:"", staffBack:"people", staffDialogBack:"scene", missionId:"", workRecordIndex:-1, workRecordReturn:null, ideaDraft:null, ideaId:"", ideaGenerating:false, ideaGeneration:0, ideaError:"", caseDraft:null, caseId:"", caseType:"random", caseGenerating:false, caseGeneration:0, caseError:"", startDraft:null, libraryBack:"archive", libraryGroup:"", libraryNumber:"", taskReturn:null, mapTarget:"", mapArea:"", mapOverview:true, rosterId:"", rosterDepartment:"", worldEntryId:"" };
+    const ui = { screen: "welcome", tab: "today", detail: "", place: "", message: "", chatDrafts:{}, result: "", sceneNotice:"", feedbackArea:"", noteResult:"", error: "", storageWarning: "", backTab:"today", personId:"", personBack:"people", personDialogBack:"", staffId:"", staffBack:"people", staffDialogBack:"scene", missionId:"", workRecordIndex:-1, workRecordReturn:null, ideaDraft:null, ideaId:"", ideaType:"random", ideaGenerating:false, ideaGeneration:0, ideaError:"", caseDraft:null, caseId:"", caseType:"random", caseGenerating:false, caseGeneration:0, caseError:"", startDraft:null, libraryBack:"archive", libraryGroup:"", libraryNumber:"", taskReturn:null, mapTarget:"", mapArea:"", mapOverview:true, rosterId:"", rosterDepartment:"", worldEntryId:"" };
     const places = {
       lounge:{name:"行动部办公室",kind:"行动部",description:"没有出勤或简报时，队员在这里处理巡逻记录、任务报告和日常安排；每个人都有自己的工位。",people:["值班指派员 · 正在核对巡逻安排"]},
       training:{name:"训练场",kind:"行动部",description:"训练区里传来短促的脚步声，基地武装教官正在带队员进行日常练习。",people:["训练教官 · 正在指导新人","新人队员 · 正在参加训练"]},
@@ -1501,7 +1501,16 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const time=((minutes%1440)+1440)%1440;
       return String(Math.floor(time/60)).padStart(2,"0")+":"+String(time%60).padStart(2,"0");
     };
-    const legacyUrgent = d => d.stage>=3 && d.stage<=5;
+    const careerTemplates = {
+      intelligence: {id:"intelligence",department:"情报部",role:"情报员",urgent:false},
+      operations: {id:"operations",department:"行动部",role:"外勤成员",urgent:true}
+    };
+    function careerTemplate(d) {
+      const profile=d && d.profile || {};
+      return profile.department==="行动部" ? careerTemplates.operations : careerTemplates.intelligence;
+    }
+    const careerHasUrgentWork = d => careerTemplate(d).urgent;
+    const legacyUrgent = d => careerHasUrgentWork(d) && d.stage>=3 && d.stage<=5;
     function freshWork() {
       return {clock:1200,active:null,paused:null,mandatory:"pending",volunteer:"pending",mandatoryId:"silent-call",volunteerId:"rain-stop",deadline:null,completed:[],
         relationships:{ning:{score:0,lastTalk:null,notes:[],memo:"",meetings:[],nearby:false},shen:{score:0,lastTalk:null,notes:[],memo:"",meetings:[],nearby:false}}};
@@ -1951,12 +1960,12 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const work=d.work, before=work.clock, urgent=work.active && findMission(work.active.id).kind!=="routine";
       const previous=new Map(rosterPeople(d).map(person=>[person.id,rosterState(person.id,d)]));
       work.clock+=minutes;
-      if (work.mandatory==="pending" && work.clock>=1240 && !legacyUrgent(d)) {
+      if (careerHasUrgentWork(d) && work.mandatory==="pending" && work.clock>=1240 && !legacyUrgent(d)) {
         work.mandatory="offered";
         work.urgentRemaining=300000;
         notify(d,"work-mandatory-"+work.mandatoryId,"值班指派员","紧急通知",findMission(work.mandatoryId).brief);
       }
-      if (["done","missed"].includes(work.mandatory) && work.volunteer==="pending" && work.clock>=1280) {
+      if (careerHasUrgentWork(d) && ["done","missed"].includes(work.mandatory) && work.volunteer==="pending" && work.clock>=1280) {
         work.volunteer="offered"; work.deadline=work.clock+15;
         notify(d,"work-volunteer-"+work.volunteerId,"值班指派员","增援通知",findMission(work.volunteerId).title+"：原队伍已出勤，可在 "+clockText(work.deadline)+" 前申请增援。");
       }
@@ -2184,6 +2193,14 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
             data.worldReview.some(id=>typeof id!=="string" || !data.worldEntries.some(entry=>entry.id===id) || !worldRevisions[id]) ||
             new Set(data.worldReview).size!==data.worldReview.length) throw new Error("世界词条更新记录格式不受支持");
         if (data.work === undefined) data.work=freshWork();
+        if (!careerHasUrgentWork(data)) {
+          if (data.stage>=3 && data.stage<=5) data.stage=2;
+          const activeMission=data.work.active && findMission(data.work.active.id);
+          const pausedMission=data.work.paused && findMission(data.work.paused.current.id);
+          if (activeMission && activeMission.kind!=="routine") data.work.active=null;
+          if (pausedMission && pausedMission.kind!=="routine") data.work.paused=null;
+          data.work.mandatory="pending"; data.work.volunteer="pending"; data.work.urgentRemaining=undefined; data.work.deadline=null;
+        }
         if (data.work && data.work.mandatoryId===undefined) data.work.mandatoryId=data.work.mandatory==="pending"?"silent-call":"stairs";
         if (data.work && data.work.volunteerId===undefined) data.work.volunteerId=data.work.volunteer==="pending"?"rain-stop":"greenhouse";
         if (data.work && data.work.mandatory==="offered" && data.work.urgentRemaining===undefined) data.work.urgentRemaining=300000;
@@ -2226,7 +2243,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
     }
     function urgentNotice(d) {
-      if (d.work.mandatory!=="offered") return "";
+      if (!careerHasUrgentWork(d) || d.work.mandatory!=="offered") return "";
       return '<div class="feedback" data-urgent-notice role="status"><strong>紧急指派 · <span data-urgent-time aria-live="off">'+esc(urgentTime(d.work.urgentRemaining))+'</span></strong><p>'+esc(findMission(d.work.mandatoryId).title)+'，队伍需要尽快出发。'+(d.work.urgentDelayed?"你已告知指派员将延后响应。":"")+'</p><div class="action-group"><button class="button primary" data-action="urgent-join">立即响应</button><button class="button" data-action="urgent-delay"'+(d.work.urgentDelayed?' disabled':'')+'>延后响应</button></div><p class="footnote">切后台暂停；超时由指派员重新调配。</p></div>';
     }
     function updateUrgentTimer() {
@@ -2473,7 +2490,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         active='<section class="section"><p class="minor">原示例进度</p><h2>'+esc(old.title)+'</h2><p class="sub">'+esc(old.text)+'</p></section>';
       } else active='<section class="section"><p class="minor">当前没有进行中的工作。</p></section>';
       const pending=paused?'<section class="section"><h2>暂缓工作</h2><p>'+esc(findMission(paused.id).title)+'</p><p class="sub">'+esc(missionTarget(paused))+'</p></section>':"";
-      const missed='<p class="minor" data-drawer-missed'+(d.work.mandatory==="missed"?'':' hidden')+'>'+esc(findMission(d.work.mandatoryId).title)+'：响应超时，已由其他队伍接手。</p>';
+      const missed='<p class="minor" data-drawer-missed'+(careerHasUrgentWork(d) && d.work.mandatory==="missed"?'':' hidden')+'>'+esc(findMission(d.work.mandatoryId).title)+'：响应超时，已由其他队伍接手。</p>';
       const completed=workRecordRows(d.work.completed);
       return '<dialog id="task-drawer" class="task-drawer" aria-labelledby="task-drawer-title"><header class="drawer-header"><h1 id="task-drawer-title">任务记录</h1><button class="back" type="button" data-action="task-close">关闭</button></header><div class="drawer-body">'+
         urgentNotice(d)+'<section class="section"><div class="scene-options">'+sceneOption("领取普通工作","","task-page","missions")+sceneOption("工作记录","","task-page","mission-history")+'</div></section>'+active+pending+'<section class="section"><h2>已完成</h2>'+missed+(completed||'<p class="minor" data-drawer-empty'+(d.work.mandatory==="missed"?' hidden':'')+'>暂无记录。</p>')+'</section></div></dialog>';
@@ -2782,37 +2799,38 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     const ideaTypes={dream:"梦境",event:"事件素材（旧）",profile:"人设",ability:"跨越者异能",nonhuman:"非人角色"};
     const ideaGenerationTypes=["dream","profile","ability","nonhuman"];
     function startIdeaGeneration(type) {
-      if (ui.ideaGenerating || !ideaGenerationTypes.includes(type)) return;
+      const selectedType=type==="random" ? pick(ideaGenerationTypes) : type;
+      if (ui.ideaGenerating || !ideaGenerationTypes.includes(selectedType)) return;
       const generation=++ui.ideaGeneration, subject=getData().profile.name||"你";
       ui.ideaGenerating=true; ui.ideaError="";
       render();
       Promise.resolve().then(async()=>{
         let draft;
-        if (type==="dream") {
+        if (selectedType==="dream") {
           const result=await requestGeneratedMaterial("scene",subject);
           if (!result || typeof result.text!=="string" || typeof result.state!=="string" || typeof result.place!=="string") {
             throw new Error("梦境场景生成器返回了无效结果。");
           }
-          draft={type:type,title:result.state+"的"+result.place,content:result.text};
-        } else if (type==="profile") {
+          draft={type:selectedType,title:result.state+"的"+result.place,content:result.text};
+        } else if (selectedType==="profile") {
           const result=await requestGeneratedMaterial("human-npc");
           if (!result || typeof result.text!=="string" || typeof result.age!=="number" ||
               ["gender","appearance","personality","style","traits","stats"].some(key=>typeof result[key]!=="string")) {
             throw new Error("普通 NPC 生成器返回了无效结果。");
           }
-          draft={type:type,title:result.age+"岁"+result.gender+"人设灵感",content:[
+          draft={type:selectedType,title:result.age+"岁"+result.gender+"人设灵感",content:[
             "年龄："+result.age+"岁","性别："+result.gender,"外貌："+result.appearance,
             "性格："+result.personality,"行事作风："+result.style,"其他特征："+result.traits,
             "雷达属性："+result.stats
           ].join("\n\n")};
-        } else if (type==="ability") {
-          draft={type:type,title:"跨越者异能灵感",content:abilityInspiration()};
+        } else if (selectedType==="ability") {
+          draft={type:selectedType,title:"跨越者异能灵感",content:abilityInspiration()};
         } else {
           const result=await requestGeneratedMaterial("npc");
           if (!result || ["morphology","form","material","appearance","mind","attitude","personality"].some(key=>typeof result[key]!=="string")) {
             throw new Error("非人 NPC 生成器返回了无效结果。");
           }
-          draft={type:type,title:result.morphology+"形态灵感",content:[
+          draft={type:selectedType,title:result.morphology+"形态灵感",content:[
             "形态："+result.morphology+" · "+result.form,"材质："+result.material,
             "外貌："+result.appearance,"智能与交互："+result.mind,
             "态度："+result.attitude,"性格："+result.personality
@@ -2831,14 +2849,15 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function ideasPage() {
       const ideas=getData().ideas;
-      return back("素材库")+'<p class="eyebrow">IDEAS / 素材抽取</p><h1>素材抽取</h1><p class="sub">使用完整生成器抽取，可编辑后保存。</p><section class="section"><div class="action-group">'+ideaGenerationTypes.map(type=>'<button class="button" data-action="idea-generate" data-value="'+type+'"'+(ui.ideaGenerating?' disabled':'')+'>抽取'+esc(ideaTypes[type])+'</button>').join("")+'<button class="button" data-action="detail" data-value="cases">案件档案</button><button class="button" data-action="library" data-value="ideas">浏览完整词库</button></div>'+(ui.ideaGenerating?'<p class="footnote" role="status">正在生成素材…</p>':"")+(ui.ideaError?'<div class="feedback" role="alert">'+esc(ui.ideaError)+'</div>':"")+'<p class="footnote">素材不会自动创建角色或触发任务；案件在案件档案中生成。</p></section>'+
+      const ideaOptions=[["random","随机（四类等概率）"]].concat(ideaGenerationTypes.map(type=>[type,ideaTypes[type]]));
+      return back("素材库")+'<p class="eyebrow">IDEAS / 素材抽取</p><h1>素材抽取</h1><p class="sub">选择素材方向，随机抽取后可以修改并保存。</p><section class="section"><div class="field"><label for="idea-type">素材类型</label><select id="idea-type" name="ideaType">'+ideaOptions.map(([value,label])=>'<option value="'+value+'"'+(ui.ideaType===value?' selected':'')+'>'+esc(label)+'</option>').join("")+'</select></div><button class="button primary wide" type="button" data-action="idea-generate" data-value="random"'+(ui.ideaGenerating?' disabled':'')+'>'+(ui.ideaGenerating?"正在抽取…":"随机抽取")+'</button><div class="action-group"><button class="button" data-action="detail" data-value="cases">案件档案</button><button class="button" data-action="library" data-value="ideas">浏览完整词库</button></div>'+(ui.ideaGenerating?'<p class="footnote" role="status">正在生成素材…</p>':"")+(ui.ideaError?'<div class="feedback" role="alert">'+esc(ui.ideaError)+'</div>':"")+'<p class="footnote">素材不会自动创建角色或触发任务；案件在案件档案中生成。</p></section>'+
         '<section class="section"><div class="section-head"><h2>已保存</h2><span class="section-kicker">'+ideas.length+' 条</span></div>'+
         (ideas.length ? '<div class="list">'+ideas.slice().reverse().map(idea=>row(idea.title,ideaTypes[idea.type],"idea-open",idea.id,'<span class="avatar">材</span>')).join("")+'</div>' : '<p class="minor">还没有保存的素材。</p>')+'</section>';
     }
     function ideaEditorPage() {
       const draft=ui.ideaDraft;
       if (!draft) return ideasPage();
-      return back("素材抽取")+'<p class="eyebrow">IDEAS / 待保存</p><h1>'+esc(ideaTypes[draft.type])+'</h1><form id="idea-form"><div class="field"><label for="idea-title">标题</label><input id="idea-title" name="title" maxlength="80" required value="'+esc(draft.title)+'"></div><div class="field"><label for="idea-content">素材内容</label><textarea id="idea-content" name="content" rows="7" maxlength="3000">'+esc(draft.content)+'</textarea></div><button class="button primary" type="submit">保存素材</button></form>';
+      return back("素材抽取")+'<p class="eyebrow">IDEAS / 编辑素材</p><h1>'+esc(ideaTypes[draft.type])+'</h1><form id="idea-form"><div class="field"><label for="idea-title">标题</label><input id="idea-title" name="title" maxlength="80" required value="'+esc(draft.title)+'"></div><div class="field"><label for="idea-content">素材内容</label><textarea id="idea-content" name="content" rows="7" maxlength="3000">'+esc(draft.content)+'</textarea></div><button class="button primary" type="submit">保存素材</button></form>';
     }
     function ideaViewPage() {
       const idea=getData().ideas.find(item=>item.id===ui.ideaId);
@@ -3095,7 +3114,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         const entry=d.worldEntries.find(item=>item.id===ui.worldEntryId);
         return ["title","translation","keywords","content","source"].some(name=>String(values.get(name)||"").trim()!==((entry && entry[name])||""));
       }
-      if (form.id==="idea-form") return true;
+      if (form.id==="idea-form") return false;
       if (form.id==="case-form") {
         const record=d.cases.find(item=>item.id===ui.caseId);
         return !record || caseRecordFields.some(name=>String(values.get(name)||"")!==record[name]);
@@ -3134,6 +3153,9 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const toggle=event.target;
       if (toggle.id==="case-type" && Object.hasOwn(caseEventTypes,toggle.value)) {
         ui.caseType=toggle.value; return;
+      }
+      if (toggle.id==="idea-type" && (toggle.value==="random" || ideaGenerationTypes.includes(toggle.value))) {
+        ui.ideaType=toggle.value; return;
       }
       if (!toggle.matches("input[data-field-toggle]")) return;
       const panel=document.getElementById(toggle.getAttribute("aria-controls"));
@@ -3560,7 +3582,6 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         return;
       }
       else if (action==="library") {
-        if (hasUnsavedInput() && !window.confirm("当前素材尚未保存，离开后会丢失。确定继续吗？")) return;
         ui.libraryBack=value==="ideas"?"ideas":"resources"; ui.ideaDraft=null; ui.detail="library";
       }
       else if (action==="library-group") {
@@ -3636,9 +3657,9 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         return;
       }
       else if (action==="idea-generate") {
-        if (!ideaGenerationTypes.includes(value)) return;
-        if (ui.ideaDraft && !window.confirm("当前素材尚未保存，重新抽取会替换它。确定继续吗？")) return;
-        startIdeaGeneration(value);
+        const type=ui.ideaType==="random" ? "random" : ui.ideaType;
+        if (!ideaGenerationTypes.includes(type) && type!=="random") return;
+        startIdeaGeneration(type);
         return;
       }
       else if (action==="idea-open") {

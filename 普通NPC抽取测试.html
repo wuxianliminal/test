@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>普通 NPC 抽取测试</title>
+  <style>
+    :root { color-scheme: dark; --bg:#11151e; --line:#354155; --text:#e8edf5; --muted:#a4afc0; --accent:#9ac7d4; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.65 "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button, select, input {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: var(--text);
+      background: #151b26;
+    }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .topbar {
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner, main {
+      width: min(980px, calc(100% - 28px));
+      margin: 0 auto;
+    }
+    .topbar-inner { padding: 14px 0; }
+    h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    main { padding: 18px 0 48px; }
+    .controls {
+      display: flex;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 16px;
+    }
+    .field { display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
+    .field select, .field input { min-width: 145px; padding: 7px 9px; }
+    .field input { width: 145px; }
+    .roll { min-height: 36px; padding: 6px 15px; border-color: var(--accent); }
+    .result { margin: 0 0 24px; padding: 2px 0 18px; border-bottom: 1px solid var(--line); }
+    .result-text { margin: 0; font-size: 16px; line-height: 1.9; }
+    .error { color: #efb4a1; }
+    h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .browser { margin-top: 22px; }
+    .browser-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .browser-head h2 { margin: 0; }
+    .search { width: min(280px, 100%); padding: 7px 9px; }
+    .axis-panel { border-bottom: 1px solid var(--line); }
+    .axis-panel > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+      cursor: pointer;
+      font-weight: 600;
+      list-style: none;
+    }
+    .axis-panel > summary::-webkit-details-marker { display: none; }
+    .axis-panel > summary::after { content: "+"; color: var(--muted); }
+    .axis-panel[open] > summary::after { content: "−"; }
+    .panel-content { padding: 0 0 12px; }
+    .group-block { margin: 0; }
+    .group-title { margin: 0; font-weight: 400; }
+    .term-list { display: block; margin: 0; padding: 0; list-style: none; line-height: 2; }
+    .term { display: inline; margin-right: 12px; color: #d8dee8; overflow-wrap: anywhere; }
+    .term.inactive { color: #8993a2; text-decoration: line-through; }
+    .term-count, .term-mark { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .wheel-note { display: inline; color: var(--muted); font-size: 12px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 680px) {
+      .topbar-inner, main { width: min(100% - 22px, 980px); }
+      .roll { width: 100%; }
+      .browser-head { align-items: stretch; flex-direction: column; }
+      .search { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>普通 NPC 抽取测试</h1>
+    </div>
+  </header>
+
+  <main>
+    <section class="controls" aria-label="抽取设置">
+      <label class="field">性别倾向
+        <select id="gender">
+          <option value="random">随机（男性 / 女性）</option>
+          <option value="男性">男性</option>
+          <option value="女性">女性</option>
+          <option value="其他">其他 / 中性倾向</option>
+        </select>
+      </label>
+      <label class="field">年龄（留空随机）
+        <input id="age" type="number" min="12" max="60" placeholder="随机">
+      </label>
+      <button class="roll" id="roll" type="button">随机生成 / 重抽</button>
+    </section>
+
+    <section id="result" class="result" aria-live="polite"></section>
+
+    <section class="browser">
+      <div class="browser-head">
+        <h2>词条列表</h2>
+        <input id="search" class="search" type="search" placeholder="搜索轴或词条">
+      </div>
+      <div id="axis-list"></div>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+    const EVENT_EMBED_MODE = new URLSearchParams(location.search).get("event-embed")==="1";
+
+    const RAW = {
+      ages: `12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+20
+21
+22
+23
+24
+25
+26`.trim().split(/\r?\n/),
+      front: `m字刘海
+齐刘海
+松散发
+旁分刘海
+几缕散发
+左斜刘海
+右斜刘海
+左遮眼发
+右遮眼发
+遮眼发
+露额
+超短发
+几缕碎发
+左侧刘海
+中分短刘海
+右侧刘海
+微卷刘海
+m字刘海
+额带
+双侧刘海
+自然碎发
+后梳发
+前刺发
+无刘海
+无刘海`.trim().split(/\r?\n/),
+      hair: `长发
+齐耳短发
+寸发
+高马尾
+自然短发
+蓬乱短发
+长乱发
+编发
+及腰长发
+麻花辫
+盘发
+低马尾
+短辫
+长卷发
+微卷短发
+齐肩散发
+垂束发
+齐切短发
+寸短发
+自然短发
+泡面卷短发
+齐耳短发
+寸发
+高马尾
+自然短发
+蓬乱短发
+长乱发
+及腰长发
+低马尾
+短辫
+长卷发
+微卷短发
+齐肩散发
+垂束发
+齐切短发
+寸短发
+自然短发
+自然短发+细缕后辫
+自然短发+细缕侧辫
+齐切短发+细缕后辫
+齐切短发+细缕侧辫
+短发+双侧垂发
+及肩卷发
+及肩微卷发
+长发
+齐耳短发
+寸发
+高马尾
+自然短发
+蓬乱短发
+长乱发
+短辫`.trim().split(/\r?\n/),
+      featureGroups: [
+        `左眼有泪痣,右眼有泪痣,有一颗美人痣,眉心有红痣,有小雀斑,面部有伤疤,面部毁容`,
+        `后背纹有纹身,肩上纹有纹身,手背有纹身,面部有小块纹身,腰腹有纹身,脚踝纹有纹身,手臂纹有纹身`,
+        `参与了哨站计划,参与了镜面过滤计划,参与了人工通道计划,参与了晋升进程,参与了哨站计划,拒绝与休克疗养院为伍,拒绝与休克疗养院为伍`,
+        `双目失明,左眼戴着眼罩,右眼戴着眼罩,左眼失明,右眼失明,双目被覆盖,眼神不太好`,
+        `有幼小的弟弟,有幼小的妹妹,有个有一定年龄差的姐姐,有个有一定年龄差的哥哥,有复数兄弟姐妹,有同胞姐妹,有同胞兄弟`,
+        `失去了手臂,身体已经严重异化,身上已经出现异化特征,腿部伤残,身体强健,曾经重伤落下病根,病弱体质`,
+        `朴素的风格,朴素的风格,流行的风格,制服的风格,制服的风格,繁复的风格,极简的风格`,
+        `个子很高,个子比较矮,个子很高,个子比较矮,个子很高,个子比较矮,长相年幼`,
+        `有尖锐的虎牙,有尖锐的犬齿,有尖锐的虎牙,有尖锐的犬齿,牙齿锋利,鲨鱼齿,鲨鱼齿`,
+        `有第六根手指,面部有胎记,黑眼圈,团眉,眯眼系,细长眼,死鱼眼`,
+        `肤色苍白,深色肌肤,冷白皮,黑皮,肤色苍白,异常色肌肤,深色肌肤`,
+        `有着一缕[LIST9_2]色挑染,有着数缕[LIST9_2]色的挑染,有着一缕[LIST9_2]色挑染,有着数缕[LIST9_2]色的挑染,发根是[LIST9_2]色的异色,发梢是[LIST9_2]色的异色,有着一缕[LIST9_2]色挑染,有着数缕[LIST9_2]色的挑染`,
+        `有着[LIST9_3]色的左异色瞳,有着[LIST9_3]色的右异色瞳,有着[LIST9_3]色的左异色瞳,有着[LIST9_3]色的右异色瞳,三白眼,有着[LIST9_3]色的左异色瞳,有着[LIST9_3]色的右异色瞳`,
+        `时常戴着纯色围巾,戴彩色发卡,时常戴着条纹围巾,戴有项链,戴有领巾,脖子戴有锁链,戴着项圈`,
+        `戴着十字架的耳坠,戴着简单的耳钉,戴着夸张的耳钉,戴着简单的耳坠,带有舌钉,带有唇环,带有舌钉`,
+        `行动时会披上披风,行动时非常利落,随身携带重要之人的照片,擅长辅助作战,擅长团队作战,擅长单独作战,不喜欢正面对抗`,
+        `常穿长风衣,常穿西装,身着适合行动的劲装,喜欢穿日常便装,常穿短风衣,常穿行动服,喜欢穿日常便装`,
+        `身上有狰狞疤痕,脸上有伤疤,手臂有大面积伤疤,后背有狰狞伤疤,用绷带遮掩着伤疤,用绷带遮掩着伤疤,用绷带遮掩着伤疤`,
+        `戴着左单片眼镜,戴有银框眼镜,戴有金丝眼镜,戴着右单片眼镜,时常戴墨镜,戴圆框眼镜,戴无框眼镜`,
+        `戴着夸张的戒指,戴着装饰性指环,戴着重要的戒指,戴着尖刺指环,常戴黑色手套,常戴白色手套,常戴半指手套`,
+        `衣装的胸臂勒有皮带,戴有袖箍,戴有皮质腿环,束有很显腰的皮带,戴有袖箍,戴有腕带,戴有臂环`,
+        `行动时会戴面具,习惯性戴面具,面容偏异性,不喜欢露出五官,面容偏中性,情绪很少表露在脸上,情绪外显`,
+        `非常怕冷,非常怕热,不能吃辣,酒量很差,有不良嗜好,有吸烟的习惯,味觉很奇怪`,
+        `五音不全,嗓音悦耳,嗓音沙哑,身体协调性很好,身体协调性很差,五官很年轻,无法发声`,
+        `是很有经历的前辈,有憧憬着的对象,职位很高,总会莫名其妙陷入棘手的情况,不会读空气,在同僚中人气很高,记性很差`,
+        `常喝咖啡,必须午睡,工作时常外出,生活习惯不规律,有轻微洁癖,很习惯应付超现实状况,曾经有过辉煌的成功`,
+        `总是没法拒绝别人,有莫名的天然气质,偶尔神游天外,集中时很有魄力,其实想过普通生活,相当双标护短,总有种脱离人世的气质`,
+        `目前已经精神崩溃,由于同伴惨死而有很深的阴影,由于心理状况无法继续一线工作,有着不愿看到再次发生的事,曾经做出过无法饶恕的事,背地里有不为人知的秘密,尚且没有遇到过绝望的境地`,
+        `饲养着锚,饲养着狗,饲养着鸟,饲养着蛇,饲养着鱼,饲养着奇怪的东西,饲养着兔`,
+        `喜欢古典乐,喜欢看电影,喜欢收藏标本,喜欢收集邮票,喜欢重型音乐,喜欢玩拼图,喜欢玩数独`,
+        `擅长手工,擅长维修,擅长制作,喜欢摆弄机械,喜欢摆弄机械,是马路杀手,车技很好`,
+        `有高艺术修养,擅长电子技术,是电脑杀手,喜欢阅读,会弹吉他,擅长竖笛,会弹钢琴`,
+        `擅长架子鼓,擅长电吉他,会拉小提琴,喜欢安静,不擅长面对压力,喜欢看动画,私下里有在写作`,
+        `对疼痛耐受度超高,对疼痛的敏感度很高,身体敏感度很高,非常怕痒,有施虐倾向,有伤害依恋,对疼痛感到兴奋`,
+        `有强迫性动作习惯,睡眠质量很差,喜欢健康的生活,有怀旧的倾向,态度很尖锐,喜欢潮流,大多数时候态度麻木`
+      ],
+      personalRows: [
+        `曾经失忆过`,
+        `擅长园艺`,
+        `漠视生命`,
+        `生活自理能力为负`,
+        `对神信仰坚定`,
+        `厌恶人类`,
+        `擅长料理`,
+        `会炸厨房`,
+        `喜欢猫`,
+        `喜欢狗`,
+        `喜欢甜食`,
+        `厌食消瘦`,
+        `热爱肉食`,
+        `身上背负着同伴临死前最后的诅咒,身上背负着来自宿敌的诅咒,身上背负着血脉的诅咒,身上背负着同伴死前最后的祝福,身上背负着来自宿敌的祝福,身上背负着爱人的诅咒,身上背负着爱人死前最后的祝福`,
+        `喜欢运动`,
+        `有很强的欲望`,
+        `喜欢小孩子`,
+        `讨厌小孩子`,
+        `已经失去了所有家人`,
+        `相当珍视同伴`,
+        `不介意吃人`,
+        `有很高的道德底线`,
+        `素食者`,
+        `有很高的追求`,
+        `性冷淡`,
+        `有变态的癖好`,
+        `人前人后性格差异很大`,
+        `不喜欢肌肤接触`,
+        `无所畏惧`,
+        `处事灵活`,
+        `行为随心所欲`,
+        `手段异常残酷`,
+        `爱憎异常分明`,
+        `对什么事都无所谓`,
+        `待人直率有话直说`,
+        `喜欢把事都藏在心里`,
+        `很擅长照顾他人`,
+        `不喜欢束缚`,
+        `对动物有很强的亲和力`,
+        `总是睡眠不足`,
+        `有很高的要求`,
+        `很招动物讨厌`,
+        `经常胃痛`,
+        `有肌肤眷恋`,
+        `有睡眠障碍`,
+        `相当双标护短`,
+        `欠过很多情债`,
+        `为了活下去什么都能做`,
+        `心地善良`,
+        `有强烈的嫉妒心`,
+        `缺乏耐心`,
+        `前不良`,
+        `吐槽役`,
+        `非常守时`,
+        `不擅长逻辑思维`,
+        `常识人`,
+        `缺乏社会常识性`,
+        `很容易被影响`
+      ],
+      personality: `元气
+无口
+热心
+阴郁
+沉默寡言
+冷漠
+忧郁
+神经质
+傲娇
+冷酷
+冷峻
+傲慢
+元气
+电波系
+腹黑
+颓废
+中二
+热情
+温柔
+温和
+高调
+优雅
+高傲
+轻佻
+内向
+待事冷静
+严肃
+文雅
+为人谨慎
+过度焦虑
+外向
+跳脱不正经
+独来独往
+愉悦犯
+认真
+热情
+元气
+外向
+活泼
+脾气暴躁
+狂気
+弱気
+严谨可靠
+感性偏向
+绝对理性
+斯文败类
+毫无动力
+野兽系
+胆怯`.trim().split(/\r?\n/),
+      colors: `米白
+浅粉
+浅绿
+浅蓝
+浅紫
+浅棕
+浅灰
+深灰
+纯白
+黑
+灰红
+玫瑰粉
+珊瑚粉
+粉紫
+桃粉
+橙红
+黑
+黑
+蓝绿
+银灰
+松石绿
+孔雀绿
+天蓝
+赤红
+酒红
+火红
+血红
+柠檬黄
+黄绿
+鹅黄
+青绿
+苹果绿
+黑
+墨绿
+海蓝
+深蓝
+墨蓝
+银紫
+暗紫
+墨黑
+鸦黑
+银白
+银蓝
+金橙
+群青
+黑金
+赤金
+暗银
+橙黄
+亮橘
+粉橙
+枯黄
+土黄
+草绿
+白
+青金
+岩红
+雾蓝
+橄榄绿
+灰绿
+湖绿
+白
+灰蓝
+钴蓝
+冰蓝
+宝蓝
+藏蓝
+灰红
+水红
+白
+紫红
+杏黄
+深黄
+天青
+冬青
+粉蓝
+糖果绿
+糖果蓝
+雪青
+灰紫
+绛紫
+月白
+奶白
+红棕
+浅褐
+黑
+米黄
+深褐
+木棕
+咖啡
+巧克力棕
+灰褐
+卡其
+亚麻
+奶油
+草灰`.trim().split(/\r?\n/)
+    };
+
+    const EXTRA = {
+      hair: ["偏分中短发","后颈渐短的层次短发","短发内扣","短发外翘","自然中长发","耳下微卷短发","低丸子头","半扎中长发","双马尾","侧边编发","侧边剃短、顶部留长","发尾外翻的中长发"],
+      hairFront: ["空气感薄刘海","眉上短刘海","中分长刘海","偏分长刘海","两侧留长的鬓发","额前一缕自然卷曲的碎发","不对称短刘海"],
+      personality: ["热心","沉默寡言","温柔","内向","待事冷静","为人谨慎","外向","认真","严谨可靠","胆怯"],
+      traits: ["擅长园艺","喜欢猫","喜欢甜食","相当珍视同伴","喜欢把事都藏在心里","很擅长照顾他人","非常守时","喜欢阅读","常喝咖啡","擅长维修",
+        "擅长辨认常见鸟鸣","喜欢收集旧地图","对常见植物很熟悉","喜欢读书","喜欢钓鱼","喜欢弹奏乐器",
+        "喜欢烹饪","喜欢烘焙","喜欢露营","喜欢徒步","喜欢游泳","喜欢骑行","喜欢球类运动","喜欢桌游",
+        "喜欢绘画","喜欢摄影","喜欢旅行","喜欢看电影","喜欢听音乐","喜欢喝茶",
+        "擅长修理小物件","常做简单的手工","喜欢养花","喜欢收集邮票","喜欢下棋","擅长做家常菜",
+        "喜欢看科普读物","喜欢听广播","喜欢散步","喜欢打理房间"],
+      featureGroups: [
+        {axis:"appearance",slot:"facial-mark",weight:0.55,items:["眉尾有一道浅淡的旧痕","耳廓边缘有一颗小痣","鼻梁上散着几颗淡雀斑","一侧眉毛有小小的缺口"]},
+        {axis:"clothing",slot:"accessory",weight:0.55,items:["常戴一枚旧式腕表","胸前别着一枚不显眼的徽章","随身带着一支细钢笔"]},
+        {axis:"body",slot:"movement",weight:0.55,items:["惯用左手","动作敏捷","体力较好"]},
+        {axis:"skill",slot:"practical-skill",weight:0.55,items:["擅长快速记住陌生路线","擅长绘制示意图","擅长修补衣物"]},
+        {axis:"hobby",slot:"interest",weight:0.55,items:["喜欢建筑","喜欢收集地图","喜欢修理旧物"]},
+        {axis:"lifestyle",slot:"routine",weight:0.55,items:["作息规律","喜欢安静","饮食规律"]},
+        {axis:"social",slot:"communication",weight:0.55,items:["善于沟通","容易与人相处","乐于帮助他人"]},
+        {axis:"sensory",slot:"senses",weight:0.55,items:["嗅觉敏锐","听觉敏锐","味觉敏锐"]},
+        {axis:"appearance",slot:"small-mark",weight:0.55,items:["眉心有一道淡淡的旧伤","耳后有一颗小痣","左侧颈部有浅浅的胎记"]},
+        {axis:"clothing",slot:"daily-detail",weight:0.55,items:["常把外套搭在椅背上","衣袋里常备一包纸巾","喜欢佩戴颜色低调的饰品"]},
+        {axis:"body",slot:"movement",weight:0.55,items:["手脚灵活","动作轻快","步伐稳健"]},
+        {axis:"skill",slot:"practical-skill",weight:0.55,items:["熟悉常见急救方法","擅长分类整理","擅长维修常见电器"]},
+        {axis:"hobby",slot:"interest",weight:0.55,items:["喜欢逛书店","喜欢户外活动","喜欢桌游和解谜游戏"]},
+        {axis:"lifestyle",slot:"routine",weight:0.55,items:["习惯早起","有午睡习惯","喜欢散步"]},
+        {axis:"social",slot:"communication",weight:0.55,items:["善于倾听","不擅长拒绝别人","乐于结识新朋友"]},
+        {axis:"sensory",slot:"senses",weight:0.55,items:["对强光敏感","容易被突发声响吓到","对味道较敏感"]},
+        {axis:"clothing",slot:"clothing-and-accessories",weight:0.55,items:[
+          "常穿衬衫","常穿针织衫","偏爱宽松衣物","偏爱合身衣物","喜欢深色穿搭","喜欢浅色穿搭",
+          "穿衣风格简洁","喜欢层次穿搭","常穿制服","常穿运动服","常穿长外套","偏爱短外套",
+          "常穿马甲","常穿靴子","偏爱运动鞋","常穿皮鞋","常戴手表","喜欢围巾","常戴耳饰",
+          "喜欢戴项链","常戴戒指","喜欢戴帽子","常背单肩包","喜欢发饰","常戴手套","喜欢穿连帽衫"
+        ]},
+        {axis:"appearance",slot:"facial-features",weight:0.55,items:[
+          "脸型偏圆","脸型偏长","下颌线清晰","面部轮廓柔和","眉毛浓密","眉形细长",
+          "眼睛偏圆","眼尾微微上挑","眼尾略向下垂","双眼皮明显","内双","鼻梁较挺",
+          "鼻头圆润","唇形清晰","唇色偏淡","笑起来有酒窝","睫毛浓密","眼下有淡淡的痣",
+          "唇边有小痣","脸颊容易泛红","鼻梁有雀斑","耳垂较大","耳廓轮廓分明","下巴有一道浅痕",
+          "肤色容易泛红","五官轮廓分明"
+        ]},
+        {axis:"social",slot:"status-and-relations",weight:0.55,items:[
+          "待人亲切","初见时显得冷淡","熟人面前健谈","不擅长寒暄","容易和同龄人相处",
+          "容易受到年长者照顾","常主动帮助同事","不喜欢麻烦别人","在同事中人缘不错",
+          "容易被误会严肃","说话直接","擅长倾听","容易获得他人信任","对陌生人保持距离",
+          "在群体中不太显眼","很会活跃气氛","乐于分享","擅长协调分歧","常被当作可靠的人",
+          "容易和小孩子相处","容易和动物亲近","在熟人中很受欢迎","待人有礼但保持分寸",
+          "习惯先观察再加入交谈","朋友不多但关系稳定","常在团体中担任组织者"
+        ]},
+        {axis:"lifestyle",slot:"interests",weight:0.55,items:[
+          "擅长钓鱼","喜欢读书","喜欢弹奏乐器","喜欢听音乐","喜欢烹饪","喜欢烘焙",
+          "喜欢园艺","喜欢露营","喜欢徒步","喜欢慢跑","喜欢游泳","喜欢骑行",
+          "喜欢球类运动","喜欢棋类游戏","喜欢桌游","喜欢绘画","喜欢摄影","喜欢旅行",
+          "喜欢逛博物馆","喜欢看电影","喜欢看动画","喜欢看戏剧","喜欢收集邮票",
+          "喜欢玩拼图","喜欢做手工","喜欢喝咖啡","喜欢喝茶","喜欢数独"
+        ]},
+        {axis:"lifestyle",slot:"daily-rhythm",weight:0.4,items:[
+          "习惯早睡","习惯晚睡","经常熬夜","经常赖床","睡眠很浅","入睡很快","很难入睡",
+          "睡前喜欢阅读","睡前喜欢听音乐","作息时间固定","饮食时间规律","经常忘记吃饭",
+          "喜欢自己准备餐食","经常在外用餐","不挑食","挑食","喜欢尝试新食物","喜欢清淡饮食",
+          "喜欢重口味饮食","偏爱热饮","偏爱冷饮","喜欢喝白开水","喜欢喝果汁",
+          "喜欢喝碳酸饮料","经常吃零食"
+        ]},
+        {axis:"lifestyle",slot:"home-and-daily-life",weight:0.4,items:[
+          "房间总是整齐","房间经常凌乱","喜欢打扫房间","擅长整理收纳","习惯随手整理",
+          "会定期整理物品","做事喜欢列计划","喜欢提前安排事情","常把事情拖到最后",
+          "喜欢记账","消费比较谨慎","喜欢逛商店","常常冲动消费","习惯随身带水",
+          "重视个人卫生","不太在意生活环境","擅长安排日程","生活自理能力很强"
+        ]},
+        {axis:"lifestyle",slot:"leisure-interests",weight:0.4,items:[
+          "喜欢电子游戏","喜欢学习外语","喜欢研究历史","喜欢科学知识","喜欢天文学",
+          "喜欢书法","喜欢唱歌","喜欢跳舞","喜欢逛美术馆","喜欢制作模型",
+          "喜欢收集唱片","喜欢收集钱币","喜欢收集矿石","喜欢收集模型","喜欢观鸟",
+          "喜欢野餐","喜欢打篮球","喜欢踢足球","喜欢打羽毛球","喜欢打乒乓球",
+          "喜欢健身","喜欢滑冰","喜欢做志愿服务","喜欢参加社团活动","喜欢参加聚会",
+          "喜欢研究新菜谱","喜欢制作饮品","喜欢观看体育比赛","喜欢读漫画","喜欢写日记"
+        ]},
+        {axis:"body",slot:"vision",weight:0.4,items:[
+          "视力很好","近视","远视","散光","色弱"
+        ]},
+        {axis:"body",slot:"physical-capacity",weight:0.4,items:[
+          "惯用右手","双手都很灵活","耐力较好","容易疲劳","柔韧性很好","平衡感很好",
+          "反应很快","动作迟缓","手指灵巧","手部很稳","容易手抖","力气很大","力气较小",
+          "身体恢复较慢","容易口渴","食量很大","食量较小"
+        ]},
+        {axis:"body",slot:"body-state",weight:0.4,items:[
+          "容易头痛","肠胃比较敏感","食欲时好时坏","容易手脚冰凉","精力不容易恢复"
+        ]},
+        {axis:"sensory",slot:"sensory-range",weight:0.4,items:[
+          "听力敏锐","听力较弱","耳鸣","嗅觉迟钝","味觉迟钝","触觉敏锐","触觉迟钝","对尖锐声音敏感",
+          "对某些气味敏感","方向感很好","容易迷路","能分辨细微声音","对苦味敏感",
+          "对辣味很敏感","对光线变化敏感","容易晕车","容易晕船","乘坐交通工具时容易头晕"
+        ]},
+        {axis:"lifestyle",slot:"drink-habit",weight:0.4,items:[
+          "咖啡喝得很多","基本不喝咖啡","常喝浓茶","很少喝白水",
+          "习惯主动喝水","常喝含糖饮料","喜欢无糖饮料","常喝能量饮料"
+        ]},
+        {axis:"skill",slot:"practical-skill",weight:0.4,items:[
+          "擅长缝纫","擅长木工","擅长修理车辆","擅长修理家具","擅长操作常见工具",
+          "熟悉野外急救","熟悉野外生存","擅长辨认方向","擅长搭建帐篷","擅长照料植物",
+          "擅长照料动物","擅长照顾病人","擅长照顾小孩","擅长整理物资","擅长规划路线",
+          "擅长清洁和维护设备"
+        ]},
+        {axis:"skill",slot:"knowledge-and-communication",weight:0.4,items:[
+          "擅长观察细节","擅长逻辑推理","擅长制定计划","擅长临场判断","擅长快速学习",
+          "记忆力很好","擅长记忆路线","擅长查找资料","擅长研究问题","擅长分析信息",
+          "擅长计算","擅长使用电脑","擅长使用电子设备","擅长学习外语","擅长翻译",
+          "擅长教学","擅长写作","擅长演讲","擅长谈判","擅长协调分歧"
+        ]},
+        {axis:"work",slot:"work-style",weight:0.4,items:[
+          "做事有条理","做事仔细认真","做事注重效率","工作时很有耐心","习惯按计划推进",
+          "面对突发情况能冷静处理","擅长临场应变","擅长团队配合","更习惯独立工作",
+          "善于安排优先顺序","容易被压力影响","习惯遵守工作流程"
+        ]},
+        {axis:"clothing",slot:"overall-style",weight:0.4,items:[
+          "街头潮流风格","学院风格","运动休闲风格","工装风格","户外机能风格","复古风格",
+          "商务正式风格","古典优雅风格","甜美风格","朋克风格","暗黑哥特风格","华丽风格"
+        ]},
+        {axis:"relationship",slot:"family-and-household",weight:0.4,items:[
+          "独生子女","由亲属抚养长大","与家人关系亲近","与家人关系疏远",
+          "仍有亲人在身边","家人一直支持自己","很少与家人联系","经常与家人联系",
+          "需要照顾家中晚辈"
+        ]},
+        {axis:"relationship",slot:"friendship-network",weight:0.4,items:[
+          "有一位相识多年的朋友","有固定的朋友圈","有值得信任的前辈",
+          "与旧同伴仍有联系","曾受同伴长期照顾","有可以倾诉的朋友",
+          "在团队中有固定搭档","朋友很多但来往较浅","身边有愿意提供帮助的人"
+        ]},
+        {axis:"relationship",slot:"relationship-dynamics",weight:0.4,items:[
+          "会主动保护亲近的人","对亲近的人很忠诚","不容易向别人求助",
+          "习惯替亲近的人承担责任","与朋友相处时重视互相帮助",
+          "容易依赖信任的人","对建立新关系比较谨慎","乐于接受身边人的帮助"
+        ]}
+      ]
+    };
+
+    const FEATURE_AXES = [
+      {axis:"appearance",slot:"facial-mark"},{axis:"appearance",slot:"body-art"},{axis:"history",slot:"legacy-affiliation"},
+      {axis:"body",slot:"vision"},{axis:"relationship",slot:"siblings"},{axis:"body",slot:"physical-condition"},
+      {axis:"clothing",slot:"fashion"},{axis:"appearance",slot:"age-impression"},{axis:"appearance",slot:"teeth"},
+      {axis:"appearance",slot:"eyes"},{axis:"appearance",slot:"skin"},{axis:"appearance",slot:"hair-color-mark"},
+      {axis:"appearance",slot:"eye-color-mark"},{axis:"clothing",slot:"neck-accessory"},{axis:"appearance",slot:"piercing"},
+      {axis:"work",slot:"action-style"},{axis:"clothing",slot:"clothing-style"},{axis:"appearance",slot:"scars"},
+      {axis:"clothing",slot:"eyewear"},{axis:"clothing",slot:"hand-accessory"},{axis:"clothing",slot:"garment-detail"},
+      {axis:"appearance",slot:"face-presentation"},{axis:"sensory",slot:"taste-and-temperature"},{axis:"body",slot:"voice-and-coordination"},
+      {axis:"social",slot:"status-and-relations"},{axis:"lifestyle",slot:"routine"},{axis:"personality",slot:"social-style"},
+      {axis:"history",slot:"major-experience"},{axis:"lifestyle",slot:"pets"},{axis:"hobby",slot:"interests"},
+      {axis:"skill",slot:"craft"},{axis:"skill",slot:"arts-and-technology"},{axis:"hobby",slot:"media-and-music"},
+      {axis:"body",slot:"pain-sensitivity"},{axis:"personality",slot:"habits-and-values"}
+    ];
+
+    const OLD_FEATURE = /哨站计划|镜面过滤计划|人工通道计划|晋升进程|休克疗养院/;
+    const MINOR_FEATURE = /施虐|伤害依恋|对疼痛感到兴奋|身体敏感度很高/;
+    const MINOR_PERSONAL = /性冷淡|变态的癖好|很强的欲望|情债|肌肤眷恋|爱人/;
+    const RADAR_ATTRIBUTES = [
+      {title:"战斗评估",names:["力量","敏捷","感知","耐力","体质","现实强度"]},
+      {title:"人格性格评估",names:["社会","道德","进攻","敏感","稳定"]}
+    ];
+
+    const pick = list => {
+      if (!list.length) throw new Error("抽取列表为空");
+      return list[Math.floor(Math.random() * list.length)];
+    };
+
+    function radarAttributeText() {
+      return RADAR_ATTRIBUTES.map(group => group.title + "：" +
+        group.names.map(name => name + (Math.floor(Math.random() * 10) + 1)).join("、")
+      ).join("；");
+    }
+
+    function weightedPick(options) {
+      const usable = options.filter(item => Number.isFinite(item.weight) && item.weight > 0);
+      const total = usable.reduce((sum, item) => sum + item.weight, 0);
+      if (!usable.length || !Number.isFinite(total)) throw new Error("抽取权重无效");
+      let target = Math.random() * total;
+      for (const item of usable) {
+        target -= item.weight;
+        if (target < 0) return item.value;
+      }
+      return usable[usable.length - 1].value;
+    }
+
+    function sourceWeightedPick(values) {
+      const counts = new Map();
+      values.forEach(value => counts.set(value, (counts.get(value) || 0) + 1));
+      return weightedPick(Array.from(counts, ([value, weight]) => ({value, weight})));
+    }
+
+    function sourceAndGameWeightedPick(sourceValues, gameValues, isEligible) {
+      const eligible = isEligible || (() => true);
+      const entries = [];
+      for (const values of [sourceValues, gameValues]) {
+        const counts = new Map();
+        values.filter(eligible).forEach(value => counts.set(value, (counts.get(value) || 0) + 1));
+        counts.forEach((count, value) => entries.push({value, weight:count}));
+      }
+      return weightedPick(entries);
+    }
+
+    function resolveReferences(value) {
+      return String(value).replace(/\[LIST9(?:[_-]\d+)?\]/g, () => pick(RAW.colors));
+    }
+
+    function personalMeta(value) {
+      if (/长相年幼/.test(value)) return {axis:"appearance",slot:"age-impression"};
+      if (/总是睡眠不足/.test(value)) return {axis:"lifestyle",slot:"sleep-rhythm"};
+      if (/失忆|诅咒|失去|背负|同伴临死|宿敌|爱人死前|无法饶恕|绝望|秘密/.test(value)) return {axis:"history",slot:"personal-history"};
+      if (/家人|同伴|爱人|小孩子|情债|肌肤接触|人类|动物/.test(value)) return {axis:"relationship",slot:"personal-relationship"};
+      if (/睡眠|胃痛|消瘦|疼痛|怕痒|身体敏感|欲望|性冷淡/.test(value)) return {axis:"body",slot:"health-and-senses"};
+      if (/颜色.*敏感|气味.*敏|物品摆放位置.*细小变化|声音|脚步声|强光|声响/.test(value)) return {axis:"sensory",slot:"sensory-detail"};
+      if (/擅长|善于|园艺|料理|炸厨房|逻辑思维|车技|维修|制作|电子技术|会弹|会拉|架子鼓|吉他|竖笛|钢琴|索引/.test(value)) return {axis:"skill",slot:"personal-skill"};
+      if (/喜欢|热爱|饲养|收藏|收集|古典乐|重型音乐|电影|拼图|数独|动画|写作|运动|甜食|肉食|猫|狗|咖啡|尝试不同的茶/.test(value)) return {axis:"lifestyle",slot:"interest"};
+      if (/信仰|漠视|厌恶|无所畏惧|处事|行为|残酷|爱憎|直率|藏在|照顾|束缚|双标|善良|嫉妒|耐心|守时|常识|被影响|棘手问题|听完一段说明/.test(value)) return {axis:"personality",slot:"temperament"};
+      return {axis:"lifestyle",slot:"personal-detail"};
+    }
+
+    function personalTrait(minor) {
+      const rows = RAW.personalRows.concat(EXTRA.traits).map((row, index) => ({
+        weight:1,
+        items:row.split(",").filter(item => !(minor && MINOR_PERSONAL.test(item)))
+      })).filter(group => group.items.length);
+      const group = weightedPick(rows.map(value => ({value,weight:value.weight})));
+      const text = resolveReferences(pick(group.items));
+      return Object.assign({text}, personalMeta(text));
+    }
+
+    function featureConflictGroup(value) {
+      const text = typeof value === "string" ? value : value.text;
+      if (/^(朴素的风格|流行的风格|制服的风格|繁复的风格|极简的风格|街头潮流风格|学院风格|运动休闲风格|工装风格|户外机能风格|复古风格|商务正式风格|古典优雅风格|甜美风格|朋克风格|暗黑哥特风格|华丽风格)$/.test(text)) return "整体穿衣风格";
+      if (/^(常喝咖啡|喜欢喝咖啡|咖啡喝得很多|基本不喝咖啡)$/.test(text)) return "咖啡习惯";
+      if (/^(习惯主动喝水|很少喝白水)$/.test(text)) return "饮水习惯";
+      if (/^(与家人关系亲近|与家人关系疏远)$/.test(text)) return "与家人的关系";
+      if (/^(很少与家人联系|经常与家人联系)$/.test(text)) return "与家人的联系频率";
+      if (/眼镜|墨镜/.test(text)) return "眼镜款式";
+      if (/^(左眼戴着眼罩|右眼戴着眼罩|双目被覆盖)$/.test(text)) return "眼部遮挡";
+      if (/^(双目失明|左眼失明|右眼失明|眼神不太好|视力很好)$/.test(text)) return "视力状态";
+      if (text === "热爱肉食" || text === "素食者") return "饮食选择";
+      if (text === "喜欢小孩子" || text === "讨厌小孩子") return "对孩子的态度";
+      if (text === "弱気" || text === "狂気") return "性格特征";
+      if (text === "脸型偏圆" || text === "脸型偏长") return "脸型";
+      if (text === "眼尾微微上挑" || text === "眼尾略向下垂") return "眼尾走向";
+      if (text === "偏爱宽松衣物" || text === "偏爱合身衣物") return "衣着版型";
+      if (/^(惯用左手|惯用右手|双手都很灵活)$/.test(text)) return "惯用手";
+      if (/^(身体协调性很好|身体协调性很差)$/.test(text)) return "身体协调性";
+      if (/^(对疼痛耐受度超高|对疼痛的敏感度很高)$/.test(text)) return "疼痛感受";
+      if (text === "独生子女" || text === "已经失去了所有家人" ||
+          /有幼小的弟弟|有幼小的妹妹|有个有一定年龄差的姐姐|有个有一定年龄差的哥哥|有复数兄弟姐妹|有同胞姐妹|有同胞兄弟|仍有亲人在身边|家人一直支持自己|与家人关系亲近|与家人关系疏远|很少与家人联系|经常与家人联系/.test(text)) return "家庭状态";
+      if (/^(作息规律|生活习惯不规律|作息时间固定)$/.test(text)) return "作息规律";
+      if (/^(习惯早睡|习惯晚睡)$/.test(text)) return "入睡时段";
+      if (/^(入睡很快|很难入睡)$/.test(text)) return "入睡难易";
+      if (/^(房间总是整齐|房间经常凌乱)$/.test(text)) return "房间状态";
+      if (/^(不挑食|挑食)$/.test(text)) return "挑食程度";
+      if (/^(生活自理能力为负|生活自理能力很强)$/.test(text)) return "生活自理能力";
+      if (/^(擅长料理|擅长做家常菜|擅长烹饪|会炸厨房)$/.test(text)) return "料理能力";
+      if (/^(车技很好|是马路杀手)$/.test(text)) return "驾驶能力";
+      if (/^(不擅长逻辑思维|擅长逻辑推理)$/.test(text)) return "逻辑能力";
+      if (/^(是电脑杀手|擅长使用电脑)$/.test(text)) return "电脑能力";
+      if (/^(听觉敏锐|听力敏锐|听力较弱)$/.test(text)) return "听力状态";
+      if (/^(嗅觉敏锐|嗅觉迟钝)$/.test(text)) return "嗅觉状态";
+      if (/^(味觉敏锐|味觉迟钝)$/.test(text)) return "味觉状态";
+      if (/^(触觉敏锐|触觉迟钝)$/.test(text)) return "触觉状态";
+      if (/^(方向感很好|容易迷路)$/.test(text)) return "方向感";
+      return "";
+    }
+
+    function featureConflictLabel(value) {
+      const text = typeof value === "string" ? value : value.text;
+      if (text === "已经失去了所有家人") return "与兄弟姐妹、仍有家人设定互斥";
+      if (text === "独生子女") return "与兄弟姐妹设定互斥";
+      if (/有幼小的弟弟|有幼小的妹妹|有个有一定年龄差的姐姐|有个有一定年龄差的哥哥|有复数兄弟姐妹|有同胞姐妹|有同胞兄弟/.test(text)) return "与独生子女、失去所有家人互斥";
+      if (/^(仍有亲人在身边|家人一直支持自己|与家人关系亲近|与家人关系疏远|很少与家人联系|经常与家人联系)$/.test(text)) return "与失去所有家人互斥";
+      return featureConflictGroup(text);
+    }
+
+    function featureConflicts(candidate, selected) {
+      const familyLost = value => value.axis === "history" && /已经失去了所有家人/.test(value.text);
+      const sibling = value => value.axis === "relationship" &&
+        /有幼小的弟弟|有幼小的妹妹|有个有一定年龄差的姐姐|有个有一定年龄差的哥哥|有复数兄弟姐妹|有同胞姐妹|有同胞兄弟/.test(value.text);
+      const onlyChild = value => value.axis === "relationship" && value.text === "独生子女";
+      const familyPresent = value => value.axis === "relationship" &&
+        /仍有亲人在身边|家人一直支持自己|与家人关系亲近|与家人关系疏远|很少与家人联系|经常与家人联系/.test(value.text);
+      const group = featureConflictGroup(candidate);
+      return selected.some(value => value.text === candidate.text ||
+        group && group !== "家庭状态" && group === featureConflictGroup(value) ||
+        familyLost(candidate) && (sibling(value) || familyPresent(value)) ||
+        (sibling(candidate) || familyPresent(candidate)) && familyLost(value) ||
+        onlyChild(candidate) && sibling(value) || sibling(candidate) && onlyChild(value));
+    }
+
+    function npcFeatureGroups(minor) {
+      if (RAW.featureGroups.length !== FEATURE_AXES.length) throw new Error("特征轴映射与原词库分组数不一致");
+      const sourceGroups = RAW.featureGroups.map((row, index) => ({
+        ...FEATURE_AXES[index],
+        sourceWeight:1,
+        items:row.split(",").filter(item => !OLD_FEATURE.test(item) &&
+          !(index === 7 && /个子很高|个子比较矮/.test(item)) &&
+          !(minor && MINOR_FEATURE.test(item)))
+      })).filter(group => group.items.length);
+      const gameGroups = EXTRA.featureGroups.map(group => ({
+        axis:group.axis, slot:group.slot, gameWeight:group.weight, items:group.items.slice()
+      }));
+      const personalSourceGroups = RAW.personalRows.map(row => {
+        const items = row.split(",").filter(item => !(minor && MINOR_PERSONAL.test(item)));
+        const meta = personalMeta(items[0] || "");
+        return Object.assign(meta, {sourceWeight:0.35,items});
+      }).filter(group => group.items.length);
+      const personalGameGroups = EXTRA.traits.filter(item => !(minor && MINOR_PERSONAL.test(item)))
+        .map(item => Object.assign(personalMeta(item), {gameWeight:0.35,items:[item]}));
+      return sourceGroups.concat(personalSourceGroups, personalGameGroups, gameGroups);
+    }
+
+    function npcFeatures(minor, count, existing) {
+      const groups = npcFeatureGroups(minor);
+      const selected = [];
+      const prior = existing.filter(Boolean);
+      for (let i = 0; i < count && groups.length; i++) {
+        const available = groups.map(group => ({
+          group,
+          items:group.items.map(resolveReferences).filter(text =>
+            !featureConflicts({text, axis:group.axis, slot:group.slot}, prior.concat(selected)))
+        })).filter(entry => entry.items.length);
+        if (!available.length) break;
+        const choice = weightedPick(available.map(entry => ({
+          value:entry,
+          weight:entry.group.sourceWeight !== undefined ? entry.group.sourceWeight : entry.group.gameWeight
+        })));
+        selected.push({
+          text:pick(choice.items), axis:choice.group.axis, slot:choice.group.slot
+        });
+      }
+      return selected;
+    }
+
+    function hairStyleAxes(style) {
+      const masculine = /寸发|寸短发|超短发|前刺发|后梳发|渐短的层次短发|侧边剃短、顶部留长/.test(style);
+      const feminine = /马尾|编发|麻花辫|盘发|丸子头|及腰|长发|卷发|齐肩散发|垂束发|短辫|后辫|侧辫|半扎中长发|双侧垂发/.test(style);
+      const genderStyle = masculine && feminine ? "neutral" : masculine ? "masculine" : feminine ? "feminine" : "neutral";
+      const length = /及腰|长发|长卷|长乱|中长|齐肩|及肩/.test(style) ? "long" :
+        /短发|寸发|寸短|齐耳|耳下|超短/.test(style) ? "short" : "medium";
+      const arrangement = /后梳发/.test(style) ? "slicked" :
+        /马尾|编发|麻花辫|盘发|丸子头|辫|半扎/.test(style) ? "tied" : "loose";
+      const texture = /卷|外翘|外翻|内扣|蓬乱|乱发/.test(style) ? "textured" : "smooth";
+      return {genderStyle, length, arrangement, texture};
+    }
+
+    function hairCutDetail(item) { return /超短发|后梳发|前刺发/.test(item); }
+    function hairStyleGroup(style) { return hairStyleAxes(style).genderStyle; }
+
+    function humanHairStyle(gender) {
+      const weights = /^(男性|男)$/.test(gender) ?
+        [{value:"masculine",weight:7},{value:"neutral",weight:2},{value:"feminine",weight:1}] :
+        /^(女性|女)$/.test(gender) ?
+          [{value:"feminine",weight:7},{value:"neutral",weight:2},{value:"masculine",weight:1}] :
+          [{value:"neutral",weight:6},{value:"masculine",weight:2},{value:"feminine",weight:2}];
+      const group = weightedPick(weights);
+      const sourceStyles = RAW.hair.concat(RAW.front.filter(hairCutDetail));
+      const style = sourceAndGameWeightedPick(sourceStyles, EXTRA.hair, value => hairStyleGroup(value) === group);
+      if (!style) throw new Error("普通 NPC 发型词库缺少分类：" + group);
+      return style;
+    }
+
+    function humanHairFront(style) {
+      const axes = hairStyleAxes(style);
+      const sourceDetails = RAW.front.filter(item => !hairCutDetail(item));
+      const stronglyStyled = /后梳发|前刺发|寸发|寸短发|超短发/.test(style);
+      const compatible = item => {
+        if (stronglyStyled) return /^(无刘海|露额|额带)$/.test(item);
+        if (axes.length === "short" && /中分长刘海|偏分长刘海|两侧留长的鬓发/.test(item)) return false;
+        return true;
+      };
+      const detail = sourceAndGameWeightedPick(sourceDetails, EXTRA.hairFront, compatible);
+      return stronglyStyled && detail !== "额带" ? "" : detail === "额带" ? "佩戴额带" : detail;
+    }
+
+    function colorWheelName() {
+      const hue = Math.random() * 360, saturation = 22 + Math.random() * 70, lightness = 24 + Math.random() * 58;
+      const sections = [
+        {end:15,name:"红"},{end:30,name:"橙红"},{end:45,name:"橙"},{end:60,name:"橙黄"},
+        {end:75,name:"黄"},{end:95,name:"黄绿"},{end:135,name:"绿"},{end:160,name:"青绿"},
+        {end:185,name:"青"},{end:205,name:"蓝青"},{end:240,name:"蓝"},{end:265,name:"蓝紫"},
+        {end:290,name:"紫"},{end:315,name:"紫红"},{end:340,name:"玫红"},{end:360,name:"红"}
+      ];
+      const name = (sections.find(section => hue < section.end) || sections[sections.length - 1]).name;
+      return (saturation < 34 ? "灰调" : saturation > 76 ? "鲜亮" : "") +
+        (lightness < 35 ? "深" : lightness > 70 ? "浅" : "") + name;
+    }
+
+    function humanColor(attribute) {
+      const sourceWeight = attribute === "hair" ? 8 : 9;
+      const wheelWeight = attribute === "hair" ? 2 : 1;
+      return weightedPick([{value:"source",weight:sourceWeight},{value:"wheel",weight:wheelWeight}]) === "source" ?
+        sourceWeightedPick(RAW.colors) : colorWheelName();
+    }
+
+    function humanSkinTone() {
+      const depth = weightedPick([
+        {value:"白皙",weight:3},{value:"浅",weight:4},{value:"中等",weight:5},{value:"棕褐",weight:2},{value:"深",weight:1}
+      ]);
+      const undertone = weightedPick([
+        {value:"暖色",weight:3},{value:"中性",weight:4},{value:"冷色",weight:2},{value:"橄榄色",weight:1}
+      ]);
+      return "肤色" + depth + "，带" + undertone + "底调";
+    }
+
+    function humanHeight(gender, age) {
+      const range = age < 18 ? [145,180] : /^(男性|男)$/.test(gender) ? [163,191] :
+        /^(女性|女)$/.test(gender) ? [150,181] : [150,191];
+      return range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
+    }
+
+    function personalityBehavior(trait) {
+      if (/严肃|认真|严谨|谨慎|理性|冷静/.test(trait)) return "做事时倾向于先确认情况，再决定下一步";
+      if (/热情|热心|元气|外向|活泼|温柔|温和/.test(trait)) return "更愿意主动回应周围的人";
+      if (/沉默|无口|内向|独来独往|冷漠/.test(trait)) return "通常先观察，再决定是否加入交谈";
+      if (/傲慢|高傲|冷酷|冷峻/.test(trait)) return "表达立场时不太掩饰自己的态度";
+      if (/弱気|胆怯|焦虑/.test(trait)) return "面对陌生情况时会先确认安全感";
+      if (/狂気|愉悦犯|电波系/.test(trait)) return "表达或行动偶尔显得不按常理";
+      if (/跳脱|轻佻|中二|傲娇/.test(trait)) return "表达方式比较鲜明，不太拘谨";
+      return "会根据具体情境调整自己的表达和行动";
+    }
+
+    function personalityInspiration() {
+      const selected = [];
+      while (selected.length < 1) {
+        selected.push(sourceAndGameWeightedPick(RAW.personality, EXTRA.personality, value =>
+          !selected.includes(value) && !featureConflicts({text:value}, selected.map(text => ({text})))
+        ));
+      }
+      const traits = selected.map(text => ({
+        text, conflictGroup:featureConflictLabel(text),
+        behavior:personalityBehavior(text)
+      }));
+      return {
+        traits,
+        trait:"性格特征有" + selected.join("、") + "。",
+        style:"整体行事风格上，" + Array.from(new Set(traits.map(item => item.behavior))).join("；") + "。"
+      };
+    }
+
+    function countTerms(values) {
+      const counts = new Map();
+      values.forEach(value => counts.set(value, (counts.get(value) || 0) + 1));
+      return Array.from(counts, ([text, count]) => ({text, count}));
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      })[character]);
+    }
+
+    function renderTerms(entries) {
+      const grouped = new Map();
+      entries.forEach(entry => {
+        const key = entry.text + "\u0000" + (entry.status || "") + "\u0000" + (entry.conflictGroup || "");
+        const current = grouped.get(key);
+        if (current) current.count += entry.count || 1;
+        else grouped.set(key, Object.assign({count:1}, entry));
+      });
+      return Array.from(grouped.values()).map(entry => {
+        const inactive = entry.status ? " inactive" : "";
+        const count = entry.count > 1 ? `<span class="term-count">×${entry.count}</span>` : "";
+        const status = entry.status ? `<span class="term-mark">〔${escapeHtml(entry.status)}〕</span>` : "";
+        const conflict = entry.conflictGroup ? `<span class="term-mark">〔互斥：${escapeHtml(entry.conflictGroup)}〕</span>` : "";
+        return `<li class="term${inactive}" data-search="${escapeHtml(entry.text + " " + (entry.axisName || "") + " " + (entry.groupName || ""))}">
+          ${escapeHtml(entry.text)}${count}${status}${conflict}
+        </li>`;
+      }).join("");
+    }
+
+    function panel(title, content) {
+      return `<details class="axis-panel">
+        <summary>${title}</summary>
+        <div class="panel-content">${content}</div>
+      </details>`;
+    }
+
+    function groupBlock(title, entries) {
+      if (!entries.length) return "";
+      const searchableEntries = entries.map(entry => Object.assign({}, entry, {groupName:title}));
+      return `<section class="group-block" data-group>
+        ${title ? `<h3 class="group-title">${title}</h3>` : ""}
+        <ul class="term-list">${renderTerms(searchableEntries)}</ul>
+      </section>`;
+    }
+
+    function allFeatureSourceEntries(index) {
+      return RAW.featureGroups[index].split(",")
+        .filter(text => !(index === 7 && /个子很高|个子比较矮/.test(text)))
+        .map(text => ({
+        text, status:OLD_FEATURE.test(text) ? "当前规则跳过" :
+          MINOR_FEATURE.test(text) ? "未成年时跳过" : "",
+        conflictGroup:featureConflictLabel(text)
+      }));
+    }
+
+    function buildAxisList() {
+      const categories = {};
+      const addEntries = (axis, entries) => {
+        const key = axis === "hobby" ? "lifestyle" : axis;
+        if (!categories[key]) categories[key] = [];
+        categories[key].push(...entries);
+      };
+      FEATURE_AXES.forEach((meta,index) => addEntries(meta.axis,allFeatureSourceEntries(index)));
+      EXTRA.featureGroups.forEach(group => addEntries(group.axis,group.items.map(text => ({
+        text, conflictGroup:featureConflictLabel(text)
+      }))));
+      RAW.personalRows.flatMap(row => row.split(",")).forEach(text => {
+        addEntries(personalMeta(text).axis,[{
+          text, status:MINOR_PERSONAL.test(text) ? "未成年时跳过" : "",
+          conflictGroup:featureConflictLabel(text)
+        }]);
+      });
+      EXTRA.traits.forEach(text => addEntries(personalMeta(text).axis,[{
+        text, status:MINOR_PERSONAL.test(text) ? "未成年时跳过" : "",
+        conflictGroup:featureConflictLabel(text)
+      }]));
+      addEntries("personality",countTerms(RAW.personality.concat(EXTRA.personality)).map(item => ({
+        ...item, conflictGroup:featureConflictLabel(item.text)
+      })));
+
+      const hairStyles = RAW.hair.concat(RAW.front.filter(hairCutDetail),EXTRA.hair);
+      const frontStyles = RAW.front.filter(item => !hairCutDetail(item)).concat(EXTRA.hairFront);
+      const colorEntries = countTerms(RAW.colors);
+      const appearanceContent =
+        groupBlock("发型",hairStyles.map(text => ({text}))) +
+        groupBlock("前发",frontStyles.map(text => ({text}))) +
+        groupBlock("面部与外貌特征",categories.appearance || []) +
+        groupBlock("发色与瞳色",colorEntries) +
+        `<p class="wheel-note">连续色环：发色 20%，瞳色 10%。</p>` +
+        groupBlock("肤色、身高与体型",[
+          ...["白皙","浅","中等","棕褐","深"].map((text,index)=>({text,count:[3,4,5,2,1][index]})),
+          ...["暖色底调","中性底调","冷色底调","橄榄色底调"].map((text,index)=>({text,count:[3,4,2,1][index]})),
+          ...["男性成人：163–191 厘米","女性成人：150–181 厘米","其他成人：150–191 厘米","未成年：145–180 厘米",
+            "清瘦","匀称","结实","健壮","偏圆润"].map(text=>({text}))
+        ]);
+      const panels = [
+        panel("外貌特征",appearanceContent),
+        panel("衣着与配饰",groupBlock("",categories.clothing || [])),
+        panel("社会印象与性格",groupBlock("社会印象",categories.social || [])+
+          groupBlock("性格",categories.personality || [])),
+        panel("生活习惯与兴趣",groupBlock("",categories.lifestyle || [])),
+        panel("身体与感官",groupBlock("身体特征",categories.body || [])+
+          groupBlock("感官",categories.sensory || [])),
+        panel("人际关系",groupBlock("",categories.relationship || [])),
+        panel("经历",groupBlock("",categories.history || [])),
+        panel("技能与工作风格",groupBlock("技能与特长",categories.skill || [])+
+          groupBlock("工作与行动风格",categories.work || [])),
+        panel("其他",groupBlock("",categories.other || []))
+      ];
+      return panels.join("");
+    }
+
+    function generate() {
+      const genderChoice = document.getElementById("gender").value;
+      const gender = genderChoice === "random" ? pick(["男性","女性"]) : genderChoice;
+      const ageField = document.getElementById("age").value;
+      const age = ageField === "" ? Number(sourceWeightedPick(RAW.ages)) : Number(ageField);
+      if (!Number.isInteger(age) || age < 12 || age > 60) throw new Error("年龄需为 12–60 之间的整数");
+      const minor = age < 18;
+      const personal = personalTrait(minor);
+      const features = [personal].concat(npcFeatures(minor, 3, [personal]));
+      const personality = personalityInspiration();
+      const hairStyle = humanHairStyle(gender);
+      const hairFront = humanHairFront(hairStyle);
+      const bodyType = pick(["清瘦","匀称","结实","健壮","偏圆润"]);
+      const hairColor = humanColor("hair");
+      const eyeColor = humanColor("eye");
+      const skinTone = humanSkinTone();
+      const appearance = "身高" + humanHeight(gender, age) + "厘米，体型" + bodyType + "，" +
+        hairColor + "色头发" + (hairFront ? "，" + hairFront : "") + "，" + hairStyle +
+        "；眼睛是" + eyeColor + "色。" + skinTone + "。";
+      const personalityTrait = personality.traits[0].text;
+      const featureText = features.map(feature => feature.text).join("；");
+      const stats = radarAttributeText();
+      const text = age+"岁的"+gender+"，"+appearance+
+        "性格特征是"+personalityTrait+"。"+personality.style+
+        "其他特征包括："+featureText+"。雷达属性（1—10）："+stats+"。";
+      const result = {gender,age,appearance,personality:personalityTrait,style:personality.style,traits:featureText,stats,text};
+      const output = `<p class="result-text">${escapeHtml(text)}</p>`;
+      document.getElementById("result").innerHTML = output;
+      return result;
+    }
+
+    function handleGeneratorRequest(event) {
+      const request = event.data;
+      if (!EVENT_EMBED_MODE||event.source!==window.parent||!request||
+          request.type!=="acb.generator.request"||request.generator!=="human-npc"||
+          typeof request.requestId!=="string") return;
+      try {
+        if (request.action!=="generate") throw new Error("未知请求："+request.action);
+        window.parent.postMessage({
+          type:"acb.generator.response",
+          generator:"human-npc",
+          requestId:request.requestId,
+          result:generate()
+        },"*");
+      } catch (error) {
+        window.parent.postMessage({
+          type:"acb.generator.response",
+          generator:"human-npc",
+          requestId:request.requestId,
+          error:error instanceof Error?error.message:String(error)
+        },"*");
+      }
+    }
+
+    function filterTerms() {
+      const query = document.getElementById("search").value.trim().toLocaleLowerCase();
+      const panels = Array.from(document.querySelectorAll(".axis-panel"));
+      document.querySelectorAll(".term").forEach(term => {
+        const panel = term.closest(".axis-panel");
+        const labels = [];
+        let group = term.closest("[data-group]");
+        while (group) {
+          const heading = group.querySelector(":scope > .group-title");
+          if (heading) labels.push(heading.textContent);
+          group = group.parentElement.closest("[data-group]");
+        }
+        const panelName = panel ? panel.querySelector("summary").textContent : "";
+        term.hidden = !!query &&
+          !(term.textContent + " " + term.dataset.search + " " + labels.join(" ") + " " + panelName)
+            .toLocaleLowerCase().includes(query);
+      });
+      document.querySelectorAll("[data-group]").forEach(group => {
+        group.hidden = !!query && !group.querySelector(".term:not([hidden])");
+      });
+      panels.forEach(item => {
+        item.hidden = !!query && !item.querySelector(".term:not([hidden])");
+        if (query && !item.hidden) item.open = true;
+      });
+    }
+
+    document.getElementById("search").addEventListener("input", filterTerms);
+    if (EVENT_EMBED_MODE) {
+      window.addEventListener("message",handleGeneratorRequest);
+    } else {
+      document.getElementById("axis-list").innerHTML = buildAxisList();
+      document.getElementById("roll").addEventListener("click", () => {
+        try {
+          generate();
+        } catch (error) {
+          document.getElementById("result").innerHTML =
+          `<p role="alert" class="error">${escapeHtml(error.message)}</p>`;
+        }
+      });
+      generate();
+    }
+  </script>
+</body>
+</html>

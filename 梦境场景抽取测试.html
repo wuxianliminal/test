@@ -1,0 +1,1156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>梦境场景抽取测试</title>
+  <style>
+    :root { color-scheme: dark; --bg:#11151e; --line:#354155; --text:#e8edf5; --muted:#a4afc0; --accent:#9ac7d4; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.65 "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button, input, select {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: var(--text);
+      background: #151b26;
+    }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .topbar { border-bottom: 1px solid var(--line); }
+    .topbar-inner, main { width: min(980px, calc(100% - 28px)); margin: 0 auto; }
+    .topbar-inner { padding: 14px 0; }
+    h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    main { padding: 18px 0 48px; }
+    .controls {
+      display: flex;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding-bottom: 16px;
+    }
+    .field { display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
+    .field input, .field select { min-width: 150px; padding: 7px 9px; }
+    .check { display: flex; align-items: center; gap: 7px; min-height: 36px; color: var(--muted); }
+    .check input { accent-color: var(--accent); }
+    .roll { min-height: 36px; padding: 6px 15px; border-color: var(--accent); }
+    .note { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .result { margin: 0 0 24px; padding: 2px 0 18px; border-bottom: 1px solid var(--line); }
+    .result-text { margin: 0; font-size: 16px; line-height: 1.9; }
+    h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .browser { margin-top: 22px; }
+    .browser-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .search { width: min(280px, 100%); padding: 7px 9px; }
+    .axis-panel { border-bottom: 1px solid var(--line); }
+    .axis-panel > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+      cursor: pointer;
+      font-weight: 600;
+      list-style: none;
+    }
+    .axis-panel > summary::-webkit-details-marker { display: none; }
+    .axis-panel > summary::after { content: "+"; color: var(--muted); }
+    .axis-panel[open] > summary::after { content: "−"; }
+    .panel-count { color: var(--muted); font-size: 12px; font-weight: 400; }
+    .panel-content { padding: 0 0 12px; }
+    .group-title { margin: 7px 0 2px; color: var(--muted); font-size: 12px; }
+    .term-list { display: block; margin: 0; padding: 0; list-style: none; line-height: 2; }
+    .term { display: inline; margin-right: 12px; color: #d8dee8; overflow-wrap: anywhere; }
+    .term-group { display: block; margin: 0 0 5px; }
+    .term-group .group-title { display: inline; margin: 0 6px 0 0; }
+    .term-count { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    [hidden] { display: none !important; }
+    @media (max-width: 680px) {
+      .topbar-inner, main { width: min(100% - 22px, 980px); }
+      .field, .field input, .field select, .roll { width: 100%; }
+      .browser-head { align-items: stretch; flex-direction: column; }
+      .search { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>梦境场景抽取测试</h1>
+    </div>
+  </header>
+
+  <main>
+    <section class="controls" aria-label="抽取设置">
+      <label class="field">素材方向
+        <select id="theme">
+          <option value="random">随机混合</option>
+          <option value="source">原词库</option>
+          <option value="pool">池核</option>
+          <option value="old">旧核</option>
+          <option value="transition">日常过渡空间</option>
+          <option value="added">新增地点</option>
+        </select>
+      </label>
+      <label class="field">场景主体
+        <input id="subject" type="text" maxlength="24" value="你">
+      </label>
+      <label class="field">实体类型
+        <select id="entity-type">
+          <option value="random">随机（两类等概率）</option>
+          <option value="list7">LIST7生物</option>
+          <option value="artificial">人造物基底</option>
+        </select>
+      </label>
+      <label class="check"><input id="include-entity" type="checkbox" checked> 附加实体遭遇</label>
+      <button class="roll" id="roll" type="button">随机生成 / 重抽</button>
+    </section>
+
+    <p class="note">每次随机组合场景状态与地点，再接入原始场景片段；实体可直接抽取 LIST7，或从地点关联物品池取材。</p>
+    <p class="note"><strong>AI扩写提示：</strong>根据抽取结果的关键词判断最契合的核类美学风格；若没有明显匹配，就以原抽取元素为主，不强行套用风格。找到匹配后，再参考该风格的氛围、空间与感官特征细化场景，保留抽取元素，不添加无关内容。</p>
+
+    <section id="result" class="result" aria-live="polite"></section>
+
+    <section class="browser">
+      <div class="browser-head">
+        <h2>词条列表</h2>
+        <input id="search" class="search" type="search" placeholder="搜索轴或词条" aria-label="搜索轴或词条">
+      </div>
+      <div id="axes"></div>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const EVENT_EMBED_MODE = new URLSearchParams(location.search).get("event-embed")==="1";
+    const parseLines = text => text.trim().split(/\r?\n/);
+    const SCENE_STATES = parseLines(`
+迷宫一样,一切角落都似曾相识
+空间重复,相似的走廊、门厅与过渡空间不断接续，像是一直经过某处却始终没有抵达；每次看似相同，细节又略有不同
+布满影子,影影绰绰
+充斥镜像,受惊回首看到的却不是自己
+游移幻彩,迷离的色块游走
+充满雾气,每一步都踏在乳白的雾中
+形状变化怪异,熟悉的事物都有着超现实的外观
+游荡诡异生物,视线的死角又经过了什么
+巨大而空虚,自己渺小难存
+已经毁坏,断垣残壁散布在四周
+满是无声人群,他们、它们无法接触
+活体,它以及它们都在呼吸
+血肉化,缝隙里填充着难以辨别的组织
+回荡巨声,震荡的声音追逐着你
+光影变换,模糊的光线暧昧而熟悉
+空旷,看似普通的场景中没有可以辨别的特点，只是空空如也
+错误,确信他们都不是你所认识的那个
+长久废弃,到处都覆盖着尘埃
+错乱离奇,到处是无法理解的跳跃场景杂合
+虚伪美好,看似完整的场景里透露出诡异
+失去了细节,每个角落都看似真实，但模糊难辨
+没有光线,只有隐约的剪影和反光显示了周围的存在
+失真,目之所及都布满了老相片般的噪点，仿佛被过度锐化
+完全解离,这里被拆解成碎片散布在虚空之中
+快要破碎,到处都有着超出常识的场景空洞
+布满孔洞,到处都布满了虫蚀般的洞穴
+牵扯细线,肉眼难辨的丝线密密麻麻拦截在空处
+已然融化,没有一处是坚实不变的，全都融化如同蜡液
+过曝,到处是模糊不清的光线，好像某个无人知晓的白炽夏天
+悬于高空,一旦坠落便没有地面这个概念
+生满枝叶,好像已经废弃了很久，到处被漫生的藤蔓根须占满
+没有尽头,不论哪边都无限延伸到黑暗之中
+平面化,好像铅笔线条画出的涂鸦
+被水淹没,小半的空间都在虚幻或真实的水下，到处有污泥和霉菌
+被水淹没,小半的空间都在虚幻或真实的水下，水波荡漾着
+锈迹斑驳,每样建筑都在雨和空气的侵蚀下銹得像是十几年前一样
+覆盖微光,黑暗中事物的轮廓上勾勒出幻惑的荧光
+时间凝固,一切都像停在同一瞬间，流动的水、摆动的物件或落下的灰尘都没有继续
+上下失序,墙壁、地面和天花板失去固定方向，通道似乎可以从任何一面延伸出去
+室内天气,封闭的空间里出现风、雨或雪，室内与外界的天气彼此矛盾
+    `).map(line => {
+      const splitAt = line.indexOf(",");
+      return { label:line.slice(0,splitAt), description:line.slice(splitAt+1) };
+    });
+
+    const SOURCE_LOCATIONS = parseLines(`
+海底隧道
+红岩峡谷
+荒原
+幼儿园
+深森林
+废弃树林
+沙漠
+沼泽
+湖泊
+天台
+水族馆
+仓库
+教室
+实验楼
+公寓走廊
+学校操场
+托儿所
+过去的家
+田野
+楼梯间
+商场
+图书馆
+餐厅
+动物园
+花园
+街道
+城市
+灰色城市
+写字楼
+林中小屋
+幼时的家
+脑的深处
+房间
+家
+幼儿园
+游乐场
+冷库
+医院
+病房
+停车场
+礼堂
+村庄
+旧宅
+幼儿园
+地下室
+干涸池塘
+雪地
+草原
+旅馆
+广场
+神寺
+地铁站
+地下通道
+巷角
+草原
+楼梯间
+旋转楼梯
+走廊
+公交车站
+荒郊
+深井
+废弃房屋
+在建楼房
+钢铁平台
+深山隧道
+铁轨
+封闭房间
+衣柜深处
+高楼连廊
+干涸泳池
+更衣室
+卧室
+高速公路
+高架桥下
+商场
+后厨
+超市
+十字路口
+动物园
+博物馆
+荒村
+殡仪馆
+祠堂
+泳池
+管道
+室内游乐场
+食品工厂
+机械工厂
+建筑工地
+公交车
+飞机
+轮船
+火车
+    `);
+
+    const NEW_LOCATIONS = parseLines(`
+港口
+码头
+矿井
+采石场
+温室
+影院
+剧场
+地下避难所
+天文馆
+天文台
+电梯
+电梯井
+    `);
+
+    const SCENE_FRAGMENTS = parseLines(`
+是鱼，苍白的鱼一闪而过
+瘦长的人影从角落探出了头
+友善的居民为你提供了帮助
+有人说：“妈妈，你知道冰淇淋在哪儿吗？”
+半截马的尸体从黑暗中走来
+小人吵闹不休
+沉重的巨锤砸下
+黑色线条遮挡了重要线索
+你的记忆一片模糊
+你不该来到这里
+眼睛到处都是，眼睛在看到之前被戳破
+他们包围了你并尖叫着
+碎片绞碎了被卷入的一切
+你被追逐包裹
+你再次睡去
+粘稠的血肉探来
+不祥的皮肤触碰着你
+你被舔舐
+窒息如同被薄膜封闭
+巨大的生物安静地迁徙
+水面漂浮着腐烂尸体
+你被挤压得奇形怪状
+角落飘零下羽毛
+你的记忆熟悉到想要落泪
+这是一个阴冷的夏天
+他们在背后议论着你
+嘈杂的交谈声萦绕不散
+同时也寂静如同耳鸣
+陌生的孩子抱膝坐在角落
+家人在寻找着你
+你想起自己如何害死了重要的人
+你无法停止尖叫
+你无法说出口
+大家都在说谎
+你的内脏疼痛好像要被捏碎
+你想永远逃避在这里
+你的坠落没有尽头
+你被另一个你所替代
+儿时的约定已经无法实现
+今天也在等待中
+你咀嚼着不知何物
+你被撕扯
+你从皮肤到骨骼都在疼痛
+你的名字被抹消
+你随风飘散
+他们的手指扭曲攀上你的身体
+伤害是好的
+你感到幸福
+你被留在身后
+你被抛弃
+你眼睁睁看着他们被杀害
+过去是诱人无法抗拒的
+他们都在盯着你
+到处是无法逃避的视线
+你被推着往前走
+你被困在了躯体中
+你的瞳孔中倒映出更甚的恐怖
+你咬着手指躲藏在角落
+黑暗中点亮着唯一的一盏灯
+你不住地道歉
+你被淹没过了口鼻
+你抵死挣扎
+他们好像都没有发现任何异常
+一切都安谧如昨
+这里十分正常
+到处拦着红锈的铁丝网
+拦满了警戒线
+满地滚落着玻璃珠
+散落着衣物
+地面满是雨后积水
+尸体堆积好像积木
+悲伤几乎将你撕裂
+被挤压的珍爱之物自指缝溢出
+到处站立着静止的尸体
+你呕吐出自己身体的部件
+你眼睁睁看着他们破坏了珍贵的东西
+你尖叫抗拒着
+你在流血——以爱为名
+你的声音被捂住
+身体撞击到地面
+老式电脑的屏幕上闪烁着模糊的电子画面
+高耸的滑梯矗立着
+秋千摇摇晃晃
+远处有人在唱歌
+寒冷侵袭着骨髓深处
+死物招摇着属于它们的手臂
+环境的异常开始生长到你身上
+印刷着旧闻的纸张遍地散落
+一个球突兀地在角落弹跳
+楼梯上不知有些什么
+那一边的影子有人的轮廓
+角落的音响播放着寻人启事
+不知道从哪里传来变调的音乐声
+什么都没有发生
+什么都不会发生
+“你在哪里？”
+不要伤害
+楼梯通往上方
+母亲哼唱着摇篮曲
+鱼在空中游动
+鸟静止在空中
+电流的嗡嗡声轻微地响着
+身后有不属于你的呼吸
+    `);
+
+    const SOURCE_DETAILS = parseLines(`
+地面满是雨后积水
+老式电脑的屏幕上闪烁着模糊的电子画面
+一个球突兀地在角落弹跳
+电流的嗡嗡声轻微地响着
+水波荡漾着
+水纹投映在没有水的墙上
+荧光灯在水下形成重复倒影
+日历停在模糊的一页
+    `);
+
+    const ENDINGS = parseLines(`
+[USER]的现实无法抵御噩梦，你死在了这里。
+[USER]的现实难以抗衡噩梦，你被噩梦所吞噬。
+[USER]的现实与噩梦相持相消，你迷失在了这个地方。
+[USER]的现实将噩梦逐渐消解，你在又一场噩梦睁开眼睛。
+[USER]的现实翻腾将噩梦吞噬，你醒来了。
+你步入奇点，成为了自己的噩梦。
+[USER]再次醒来，以为这不过是又一场噩梦。
+[USER]惊醒了，以为这不过是一场噩梦。
+[USER]坐了起来，以为自己从噩梦中惊醒。
+[USER]坐了起来，无法再次入睡。
+[USER]坐了起来，看到窗外与梦中相同的存在。
+[USER]在梦中杀死了怪物，醒来满手鲜血。
+[USER]再次进入噩梦，并沉溺其中。
+[USER]睁开眼睛，回想起了自己的死因。
+[USER]从此消失在了现实中，没有人再记得你的存在。
+[USER]的尸体被人发现在了房间中。
+[USER]醒来，生活依旧。
+[USER]走近噩梦的深处，看到了自己是如何被破坏的。
+[USER]无法睁开眼睛，从此后时常有人在噩梦中见到你。
+[USER]睁开了眼睛，比噩梦更恐怖的事物没有消失。
+    `);
+
+    const ENTITY_PREFIXES = [
+      "这里有着","这里有着一头","这里有着数只","这里有着一个",
+      "这里有着数十只","这里有一长条","这里有着一对"
+    ];
+    const ENTITY_CONNECTORS = ["成群结队，","无处不在，"];
+    const ENTITY_FEATURES = parseLines(`
+肢体畸长的
+全身破碎的
+全身布满眼睛的
+没有实体的
+只有纯粹色块的
+由线条组成的
+扭曲不堪的
+布满獠牙的
+脊背生刺的
+浑身是血的
+仅有半身的
+已经腐烂的
+已经死去的
+满身光秃的
+没有五官的
+缩小畸形的
+满身孔洞的
+肥硕巨大的
+骨骼嶙峋的
+满身刺出利刃的
+血肉融化的
+复数肢体的
+仅有眼睛的
+张开不祥的口的
+羽毛蓬乱的
+念叨着什么的
+僵硬不似活物的
+拖拽着粘液般身体的
+没有头颅的
+血肉糜烂的
+被杂波扰乱的
+透明可见内部的
+肢体纠缠的
+略有些僵硬的
+微笑的
+面无表情的
+流淌的
+呢喃的
+已死的
+悬在高空的
+纸质的
+纠缠交杂的
+永远活着的
+断续浮空的
+无处不在的
+色彩鲜明的
+寻常的
+薄空易碎的
+细长的
+蜿蜒似绳的
+尖啸的
+    `);
+    const ENTITY_OBJECTS = parseLines(`
+羊
+牛
+马
+鹿
+黑犬
+白犬
+人形生物
+人形生物
+类人
+人形生物
+类人
+四足不明生物
+人形生物
+多足生物
+豚
+人形生物
+蜘蛛
+鱼
+冷血动物
+直立不明生物
+蜘蛛
+昆虫
+非生物
+阴影
+鸟
+朋友
+白兔
+幼童
+扁平生物
+物体组成
+红兔
+床
+布匹
+玩具
+杂线
+不定形生物
+猿猴
+蛙
+蠕虫
+面具人形
+外套
+孩子
+家人
+猫
+玩偶
+蛇
+蜥蜴
+标本
+石像
+蚂蝗
+蝴蝶
+乌鸦
+鸟
+深海鱼
+章鱼
+房屋
+    `);
+    const ARTIFICIAL_OBJECT_NAMES = new Set(["床","布匹","玩具","石像"]);
+    const LEGACY_ARTIFICIAL_OBJECTS = ENTITY_OBJECTS.filter(item => ARTIFICIAL_OBJECT_NAMES.has(item));
+    const ENTITY_TYPES = [
+      {key:"list7",label:"LIST7生物",objects:ENTITY_OBJECTS},
+      {key:"artificial",label:"人造物基底",objects:[]}
+    ];
+    const ENTITY_ACTIONS = parseLines(`
+想要吞食你
+想要杀死你
+想要撕裂你
+想要抚摸你
+想要消除你
+想要亲吻你
+想要拧断你
+想要你的死亡
+追踪着你
+追逐着你
+窥伺着你
+贴近了你
+在你的身后
+在面前的远处
+深爱着你
+想要溺毙你
+想要取代你
+正在切割着你
+正在刺入你
+正在啃食你
+在你耳边窃窃私语
+在你耳边快速低语着你听不懂的词句
+逃避着你
+正从你身边逃离
+    `);
+
+    const POOL_THEME = {
+      label:"池核",
+      locations:parseLines(`
+室内浅水池
+空置泳池馆
+儿童戏水池
+训练泳道
+室内水上乐园
+半开放的温泉池
+地下水疗区
+圆形泡池
+瓷砖浴室
+公共淋浴间
+泳池与走廊相连的大厅
+水面淹过台阶的平台
+通往水下的低矮门洞
+水池旁的更衣间
+储物柜走廊
+救生员值班室
+封闭的售票处
+顶部漏光的地下泳池
+层层相连的小水池
+看不到尽头的池畔
+      `),
+      atmospheres:["潮湿、空旷","带有用途却无人使用","水域与日常设施混在一起"],
+      details:parseLines(`
+湿润瓷砖
+浅色马赛克
+褪色防滑标线
+积水台阶
+磨损扶手
+水下照明灯
+救生圈
+漂浮的泳道线
+塑料拖鞋
+塑料储物篮
+生锈的储物柜
+无人领取的毛巾
+半开的淋浴隔间
+空白告示牌
+墙上的水位线
+贴错方向的箭头
+暂停使用的计时器
+玻璃后的空房间
+水面平静得像玻璃
+浅水持续漫过脚边
+水纹投映在没有水的墙上
+池底明亮而岸上昏暗
+水下看得太远
+水面反光比光源更亮
+阳光从无法找到的窗户照进来
+荧光灯在水下形成重复倒影
+水位停在门槛前
+水池与走廊的地面齐平
+远处水面的颜色逐渐变化
+单独一滴水的回声
+遥远的水花声
+空调低鸣
+说话声在池面上反复折返
+氯味
+潮湿瓷砖气味
+淡淡的洗浴用品味
+久未通风的闷热
+赤脚踩在温凉地砖上
+空气比水更潮湿
+衣角沾上不知从哪里来的水
+      `),
+      events:parseLines(`
+顺着泳道向前走，回头时出发处仍在同样的距离。
+每扇更衣室门后都是同一排储物柜，但有一处细节不同。
+水波缓缓穿过墙面，墙后的走廊并没有被淹没。
+救生员的广播响起，提醒所有人休息，场馆里却看不到其他人。
+池边鞋印到水边消失；也可能只是在别处找到了出口。
+一段安静的场景里什么都没有出现，只有水声一直跟随。
+      `)
+    };
+
+    const OLD_THEME = {
+      label:"旧核",
+      locations:parseLines(`
+已放学的小学走廊
+无人值班的校医室
+旧式活动室
+空荡的托儿所
+老公寓门厅
+旧住宅楼梯间
+久未营业的录像厅
+街角照相馆
+老式家电卖场
+停业的商场儿童区
+小型图书室
+社区宣传栏前
+傍晚公交总站
+旧车站候车室
+封存的办公室
+无人接听电话的前台
+      `),
+      atmospheres:["熟悉却无法辨认","像记忆中留下的旧日常","模糊的怀旧"],
+      details:parseLines(`
+显像管电视
+带雪花的屏幕
+磁带与随身听
+旧式电脑
+软盘盒
+塑料桌布
+搪瓷杯
+玻璃弹珠
+塑封证件
+褪色贴纸
+旧日历
+钥匙串
+透明电话机
+带线听筒
+磨损按钮
+墙上的课程表
+旧玩具柜
+积木
+奖状
+挂历
+折角的宣传单
+标签模糊的录像带
+午后泛黄的日光
+过曝的白色窗帘
+走廊尽头忽明忽暗的灯
+荧光灯轻响
+电视低频噪声
+远处的下课铃
+磁带底噪
+收音机里断续的天气预报
+走廊另一端拖动桌椅的声音
+隔墙传来一段听不清的熟悉旋律
+      `),
+      events:parseLines(`
+日历停在模糊的一页，翻过去仍是同一天。
+教室里课桌排列整齐，有一本摊开的作业却没有姓名。
+旧电视播放一间空房间，镜头缓缓转向观众所在的位置。
+每次经过公告栏，纸张都像是刚刚被重新贴好。
+电话铃响起，拿起听筒后只能听见对面房间的环境声。
+所有物件都很熟悉，却无法确定自己是否真的见过它们。
+      `)
+    };
+
+    const TRANSITION_THEME = {
+      label:"日常过渡空间",
+      locations:parseLines(`
+停业商场的扶梯口
+写字楼深夜前厅
+地下停车场的转角
+机场长廊
+酒店走廊
+自助洗衣店
+24 小时便利店外的雨棚
+医院等候区
+办公楼茶水间
+通往不同楼层的连廊
+长途客车休息站
+无人值守的检票口
+灯亮着的空会议室
+      `),
+      atmospheres:["安静且仍在运转","像有人刚刚离开","秩序正常但缺少使用者"],
+      details:parseLines(`
+出入口的位置总在视野边缘
+编号不连续
+走廊重复但不完全相同
+门牌指向不存在的房间
+电梯停在没有按钮的楼层
+灯一直亮着却找不到开关
+广播定时播放但没有工作人员
+杯中水还在晃动
+另一处却像很久无人使用
+设施依旧整洁、供电正常，唯独缺少能够解释用途的人
+      `),
+      events:[]
+    };
+
+    const GENERAL_ATMOSPHERES = {
+      calm:parseLines(`
+安静
+潮湿
+熟悉却无法辨认
+轻微的不协调
+时间停滞
+像在等待什么
+刚有人离开
+过于整洁
+被遗忘但仍在运转
+温暖得不合时宜
+空旷而有回声
+模糊的怀旧
+看似安全
+      `),
+      uneasy:parseLines(`
+指示牌彼此矛盾
+物件缓慢移位
+重复的声音与环境对不上
+记忆与现场不一致
+有人影却始终无法看清
+出口比刚才更远
+空间似乎对来者作出回应
+熟悉物件出现了不合理的细节
+      `)
+    };
+
+    const NONCOMBAT_INTERACTIONS = parseLines(`
+一位值班者似乎一直在等待下一班接替，但不记得时间。
+广播反复提醒遗失物品，请来者去领取；领取处的窗口是空的。
+设备留下几次相互矛盾的读数，需要复测并告知队友。
+有人请求寻找出口，但对自己从哪里来记得不清楚。
+隔着玻璃看到另一间相似的房间，两边的人可以用手势交流。
+水面漂来一张写着地点的纸条，地点是否存在需要继续确认。
+某个日常设施仍在运行；关闭它是否会影响场景，暂时未知。
+没有明确目标，队员只需观察、记录并按约定时间撤出。
+    `);
+
+    const THEMES = {
+      source:{
+        label:"原词库",
+        locations:SOURCE_LOCATIONS,
+        atmospheres:[],
+        details:SOURCE_DETAILS,
+        events:SCENE_FRAGMENTS
+      },
+      pool:POOL_THEME,
+      old:OLD_THEME,
+      transition:TRANSITION_THEME,
+      added:{
+        label:"新增地点",
+        locations:NEW_LOCATIONS
+      }
+    };
+
+    const ALL_LOCATIONS = SOURCE_LOCATIONS.concat(
+      POOL_THEME.locations,
+      OLD_THEME.locations,
+      TRANSITION_THEME.locations,
+      NEW_LOCATIONS
+    );
+
+    const GENERAL_ARTIFICIAL_ITEMS = parseLines(`
+门
+灯具
+镜子
+时钟
+    `);
+
+    const LOCATION_ITEM_POOLS = [
+      {
+        label:"学校与儿童空间",
+        pattern:/(幼儿园|托儿所|教室|学校|操场|实验楼|校医室|活动室|小学|儿童)/,
+        items:parseLines(`
+课桌
+黑板
+校铃
+滑梯
+        `)
+      },
+      {
+        label:"住宅与旅宿",
+        pattern:/(过去的家|幼时的家|家$|公寓|住宅|旧宅|房间|卧室|衣柜|小屋|旅馆|酒店)/,
+        items:parseLines(`
+床
+窗帘
+家庭照片
+电视机
+        `)
+      },
+      {
+        label:"水域与泳池",
+        pattern:/(海|水|池|泳|湖|沼泽|水族|温泉|浴室|淋浴|港口|码头|轮船)/,
+        items:parseLines(`
+救生圈
+泳道线
+池边梯
+浮标
+        `)
+      },
+      {
+        label:"医疗空间",
+        pattern:/(医院|病房|校医|医疗|诊所|医务)/,
+        items:parseLines(`
+病床
+轮椅
+输液架
+医用帘
+        `)
+      },
+      {
+        label:"交通空间",
+        pattern:/(地铁|车站|公交|铁路|火车|飞机|机场|港口|码头|高速|高架|隧道|铁轨|检票|候车|电梯|停车场|轮船|连廊)/,
+        items:parseLines(`
+检票闸机
+站台长椅
+车厢吊环
+交通信号灯
+        `)
+      },
+      {
+        label:"商业与娱乐",
+        pattern:/(商场|超市|餐厅|后厨|游乐|影院|剧场|动物园|博物馆|图书馆|卖场|市场|录像厅|照相馆|便利店|旅馆|酒店|更衣室)/,
+        items:parseLines(`
+购物车
+收银台
+展示假人
+舞台幕布
+        `)
+      },
+      {
+        label:"工业与工地",
+        pattern:/(工厂|工地|仓库|冷库|管道|钢铁|在建楼房|建筑工地|平台|写字楼|实验楼)/,
+        items:parseLines(`
+传送带
+齿轮
+阀门
+起重钩
+        `)
+      },
+      {
+        label:"公共与仪式空间",
+        pattern:/(图书馆|博物馆|礼堂|神寺|祠堂|殡仪馆|天文馆|天文台|办公室|广场|会议室|写字楼)/,
+        items:parseLines(`
+书架
+告示牌
+供桌
+香炉
+        `)
+      },
+      {
+        label:"户外与自然空间",
+        pattern:/(森林|树林|荒原|峡谷|沙漠|草原|田野|沼泽|湖泊|雪地|花园|荒郊|荒村|村庄|深井|天台|高架桥下|街道|城市|广场|温室|采石场|矿井|山|巷)/,
+        items:parseLines(`
+路牌
+铁丝网
+风筝
+稻草人
+        `)
+      }
+    ];
+
+    const LOCATION_SPECIFIC_ITEM_POOLS = [
+      {
+        label:"天文场所",
+        pattern:/(天文馆|天文台)/,
+        items:parseLines(`
+望远镜
+星图
+星象仪
+穹顶投影机
+        `)
+      },
+      {
+        label:"电梯空间",
+        pattern:/(电梯|电梯井)/,
+        items:parseLines(`
+楼层按钮
+钢缆
+门轨
+检修梯
+        `)
+      },
+      {
+        label:"池馆",
+        pattern:/(泳池|水上乐园|温泉|浴室|淋浴)/,
+        items:parseLines(`
+排水口
+水下灯
+浮板
+更衣柜
+        `)
+      },
+      {
+        label:"港口与船只",
+        pattern:/(港口|码头|轮船)/,
+        items:parseLines(`
+系船柱
+船锚
+缆绳
+货柜
+        `)
+      },
+      {
+        label:"影院与剧场",
+        pattern:/(影院|剧场)/,
+        items:parseLines(`
+银幕
+座椅
+聚光灯
+放映机
+        `)
+      }
+    ];
+
+    const LOCATION_ITEM_GROUPS = [
+      {label:"通用人造物",items:GENERAL_ARTIFICIAL_ITEMS},
+      {label:"原有物品基底",items:LEGACY_ARTIFICIAL_OBJECTS},
+      ...LOCATION_ITEM_POOLS,
+      ...LOCATION_SPECIFIC_ITEM_POOLS
+    ];
+
+    const AXES = [
+      {label:"场景状态（原 LIST1 + 新增）",items:SCENE_STATES.map(item=>item.label+"："+item.description)},
+      {label:"地点（原词库、扩展提案与新增）",items:ALL_LOCATIONS},
+      {label:"场景片段（原 LIST3）",items:SCENE_FRAGMENTS},
+      {label:"实体数量与语句连接（原 LIST5）",items:ENTITY_PREFIXES.concat(ENTITY_CONNECTORS)},
+      {label:"实体特征（原 LIST6）",items:ENTITY_FEATURES},
+      {label:"实体类型（新增前置抽取）",items:ENTITY_TYPES.map(type=>type.label)},
+      {label:"生物对象（原 LIST7）",items:ENTITY_OBJECTS},
+      {label:"人造物基底与地点物品池",groups:LOCATION_ITEM_GROUPS},
+      {label:"实体行为（原 LIST8）",items:ENTITY_ACTIONS}
+    ];
+
+    const pick = values => {
+      if (!values.length) throw new Error("抽取列表为空");
+      return values[Math.floor(Math.random()*values.length)];
+    };
+
+    function getArtificialItemsForLocation(place) {
+      const families = LOCATION_ITEM_POOLS.filter(pool=>pool.pattern.test(place));
+      const specific = LOCATION_SPECIFIC_ITEM_POOLS.filter(pool=>pool.pattern.test(place));
+      const items = GENERAL_ARTIFICIAL_ITEMS.concat(LEGACY_ARTIFICIAL_OBJECTS);
+      families.concat(specific).forEach(pool=>items.push(...pool.items));
+      return Array.from(new Set(items));
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g,char=>({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      })[char]);
+    }
+
+    function renderResult(text) {
+      const result = document.getElementById("result");
+      const paragraph = document.createElement("p");
+      paragraph.className = "result-text";
+      paragraph.textContent = text;
+      result.replaceChildren(paragraph);
+    }
+
+    function finishSentence(text) {
+      return /[。！？!?…][”’」』】）)]?$/.test(text) ? text : text+"。";
+    }
+
+    function generate(subjectOverride) {
+      const selected = document.getElementById("theme").value;
+      const locations = selected==="random" ? ALL_LOCATIONS : THEMES[selected].locations;
+      const state = pick(SCENE_STATES);
+      const place = pick(locations);
+      const subject = typeof subjectOverride==="string"&&subjectOverride.trim()
+        ? subjectOverride.trim()
+        : document.getElementById("subject").value.trim()||"你";
+      const personalize = value => value.replace(/你/g,subject);
+      const fragment = personalize(pick(SCENE_FRAGMENTS));
+      const sentences = [
+        `${subject}的梦境是${state.label}的${place}，${personalize(state.description)}，${fragment}`
+      ];
+
+      if (document.getElementById("include-entity").checked&&!EVENT_EMBED_MODE) {
+        const selectedType = document.getElementById("entity-type").value;
+        const entityType = selectedType==="random"
+          ? pick(ENTITY_TYPES)
+          : ENTITY_TYPES.find(type=>type.key===selectedType);
+        if (!entityType) throw new Error("未知实体类型："+selectedType);
+        const prefix = pick(ENTITY_PREFIXES);
+        const connector = /数只|数十只/.test(prefix) ? pick(ENTITY_CONNECTORS) : "";
+        const feature = pick(ENTITY_FEATURES);
+        const base = entityType.key==="artificial"
+          ? `由${pick(getArtificialItemsForLocation(place))}构成的${feature}${pick(ENTITY_OBJECTS)}`
+          : feature+pick(entityType.objects);
+        sentences.push(prefix+base+connector+personalize(pick(ENTITY_ACTIONS)));
+      }
+      const text = sentences.map(finishSentence).join(" ");
+      renderResult(text);
+      return {
+        state:state.label,
+        stateDescription:personalize(state.description),
+        place,
+        fragment,
+        text
+      };
+    }
+
+    function getGeneratorWordBank() {
+      return AXES.map(axis=>({
+        label:axis.label,
+        items:axis.groups
+          ? axis.groups.flatMap(group=>group.items.map(item=>`${group.label}：${item}`))
+          : axis.items.slice()
+      }));
+    }
+
+    function handleEventGeneratorRequest(event) {
+      const request = event.data;
+      if (!EVENT_EMBED_MODE||event.source!==window.parent||!request||
+          request.type!=="acb.generator.request"||request.generator!=="scene"||
+          typeof request.requestId!=="string") return;
+      try {
+        let result;
+        if (request.action==="generate") result = generate(request.subject);
+        else if (request.action==="vocabulary") result = getGeneratorWordBank();
+        else throw new Error("未知请求："+request.action);
+        window.parent.postMessage({
+          type:"acb.generator.response",
+          generator:"scene",
+          requestId:request.requestId,
+          result
+        },"*");
+      } catch (error) {
+        window.parent.postMessage({
+          type:"acb.generator.response",
+          generator:"scene",
+          requestId:request.requestId,
+          error:error.message
+        },"*");
+      }
+    }
+
+    function renderAxis(axis) {
+      const itemCount = axis.groups
+        ? axis.groups.reduce((total,group)=>total+group.items.length,0)
+        : axis.items.length;
+      let terms;
+      if (axis.groups) {
+        terms = axis.groups.map(group=>{
+          const searchText = [axis.label,group.label,...group.items].join(" ").toLowerCase();
+          const items = group.items.map(escapeHtml).join("、");
+          return `<li class="term term-group" data-search="${escapeHtml(searchText)}"><span class="group-title">${escapeHtml(group.label)}：</span>${items}</li>`;
+        }).join("");
+      } else {
+        const counts = new Map();
+        axis.items.forEach(item=>counts.set(item,(counts.get(item)||0)+1));
+        terms = Array.from(counts.entries()).map(([item,count])=>{
+          const searchText = (axis.label+" "+item).toLowerCase();
+          return `<li class="term" data-search="${escapeHtml(searchText)}">${escapeHtml(item)}${count>1 ? `<span class="term-count"> ×${count}</span>` : ""}</li>`;
+        }).join("");
+      }
+      return `<details class="axis-panel">
+        <summary><span>${escapeHtml(axis.label)}</span><span class="panel-count">${itemCount} 项</span></summary>
+        <div class="panel-content"><ul class="term-list">${terms}</ul></div>
+      </details>`;
+    }
+
+    function renderAxes() {
+      document.getElementById("axes").innerHTML = AXES.map(renderAxis).join("");
+    }
+
+    function filterAxes() {
+      const query = document.getElementById("search").value.trim().toLowerCase();
+      document.querySelectorAll(".axis-panel").forEach(panel=>{
+        const terms = panel.querySelectorAll(".term");
+        let visible = 0;
+        terms.forEach(term=>{
+          const matches = !query||term.dataset.search.includes(query);
+          term.hidden = !matches;
+          if (matches) visible++;
+        });
+        panel.hidden = visible===0;
+        if (query&&visible) panel.open = true;
+      });
+    }
+
+    document.getElementById("search").addEventListener("input",filterAxes);
+    renderAxes();
+    if (EVENT_EMBED_MODE) {
+      window.addEventListener("message",handleEventGeneratorRequest);
+    } else {
+      document.getElementById("roll").addEventListener("click",generate);
+      generate();
+    }
+  </script>
+</body>
+</html>
