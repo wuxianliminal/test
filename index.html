@@ -1393,75 +1393,88 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     const makeId = () => Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
     const findPerson = id => getData().people.find(person=>person.id===id);
-    let caseGeneratorFrame=null, caseGeneratorFramePromise=null, caseRequestSequence=0;
-    const pendingCaseRequests=new Map();
-    function handleCaseGeneratorResponse(event) {
-      const response=event.data;
-      if (!response || !["acb.case-generator.response","acb.material-generator.response"].includes(response.type) ||
-          typeof response.requestId!=="string") return;
-      const pending=pendingCaseRequests.get(response.requestId);
-      if (!pending || event.source!==pending.frame.contentWindow) return;
-      window.clearTimeout(pending.timeout);
-      pendingCaseRequests.delete(response.requestId);
-      if (response.error) pending.reject(new Error(String(response.error)));
-      else pending.resolve(response.result);
+    const inlineCaseTypes=[
+      {key:"crossing",label:"新跨越者事件"},
+      {key:"weakening",label:"现实异常调查"},
+      {key:"prebreach",label:"破壁前兆"},
+      {key:"breach",label:"确认破壁"},
+      {key:"emanation",label:"逸散"}
+    ];
+    const inlineCaseLocations=[
+      ["闹市商业街","人流密集"],["地铁站换乘通道","人流密集"],["居民区公寓","人流较多"],
+      ["学校周边","随时段变化"],["医院附近","人流持续"],["工业园区","作业人员集中"],
+      ["城郊仓储区","人流稀少"],["郊区公路","过往车辆零散"],["郊外林地边缘","人流极少"]
+    ];
+    const inlineCaseReports=[
+      "目前未收到受困或失联报告，现场清点未完成","收到求助或受困迹象，人数与准确位置尚未核实",
+      "有人员失联报告，数量及最后位置尚未确认","现场外围开始疏散，人员清点尚未完成","目前没有有效人员情报，需现场确认"
+    ];
+    function inlineCaseEntity() {
+      const body=pick(pools.body), form=pick(pools.shape), material=pick(fullPools.nonhuman["1"]);
+      return {
+        morphology:body, form:form, material:material, appearance:nonhumanAppearance(),
+        mind:pick(["会对声音作出回应","能够理解简单指令","行为逻辑暂不明确","会主动回避强光"]),
+        attitude:pick(["态度未确认","暂未表现出直接敌意","会追逐靠近的目标","对特定坐标表现出明显反应"]),
+        personality:pick(pools.personality)
+      };
     }
-    window.addEventListener("message",handleCaseGeneratorResponse);
-    function loadCaseGenerator() {
-      if (caseGeneratorFramePromise) return caseGeneratorFramePromise;
-      const frame=document.createElement("iframe");
-      frame.hidden=true; frame.tabIndex=-1; frame.title="案件生成器";
-      frame.setAttribute("aria-hidden","true");
-      caseGeneratorFrame=frame;
-      caseGeneratorFramePromise=new Promise((resolve,reject)=>{
-        const timeout=window.setTimeout(()=>reject(new Error("案件生成器加载超时")),45000);
-        frame.addEventListener("load",()=>{window.clearTimeout(timeout); resolve(frame);},{once:true});
-        frame.addEventListener("error",()=>{window.clearTimeout(timeout); reject(new Error("无法加载案件生成器"));},{once:true});
-        frame.src=new URL("事件任务生成器测试.html?game-embed=1",document.baseURI).href;
-        document.body.appendChild(frame);
-      }).catch(error=>{
-        if (caseGeneratorFrame===frame) {
-          caseGeneratorFrame=null; caseGeneratorFramePromise=null; frame.remove();
-        }
-        throw error;
-      });
-      return caseGeneratorFramePromise;
+    function inlineCaseRecord(eventType) {
+      const selected=eventType==="random" ? pick(inlineCaseTypes).key : eventType;
+      const type=inlineCaseTypes.find(item=>item.key===selected);
+      if (!type) throw new Error("请选择有效的案件类型。");
+      const location=pick(inlineCaseLocations), report=pick(inlineCaseReports);
+      const scene=dreamInspiration("现场");
+      const entity=selected==="emanation" || (selected==="breach" && Math.random()<.4) ? inlineCaseEntity() : null;
+      const known=selected==="crossing" ? "监测记录到新的异梦坐标，报告指向一名可能出现的新跨越者；周边是否受到影响仍待核实。":
+        selected==="weakening" ? "多个监测点出现现实水平异常下降，但尚未发现可确认裂隙或非现实物质溢出；异常原因待查。":
+        selected==="prebreach" ? "读数逼近裂隙阈值并伴随边界影像异常；目前尚未确认裂隙形成。":
+        selected==="breach" ? "已确认裂隙形成，非现实物质溢出并开始覆盖现实；覆盖范围尚未完整测定。":
+        "目击与监控报告提示有次生物或失物进入现实；目标身份、位置与行为尚未核实。";
+      const investigation=selected==="crossing" ? "找到当事人并完成交流或评估后，确认其实际状态及异梦信息。":
+        selected==="weakening" || selected==="prebreach" ? "使用备用设备复测，确认下降趋势是否持续、是否逼近裂隙阈值。":
+        "完成多点测量、现场观察与人员清点后，确认真实影响范围及非现实目标情况。";
+      const priority=selected==="prebreach" ? "预先封锁" : selected==="breach" ? "紧急出勤" :
+        selected==="emanation" ? "现场处置" : selected==="crossing" ? "搜寻与接触" : "调查与评估";
+      const tasks=selected==="crossing" ? "确认跨越者身份与安全状态，记录异梦线索并安排评估。":
+        selected==="weakening" ? "使用备用设备复测，确认读数是否持续下降；必要时设置临时警戒。":
+        selected==="prebreach" ? "封锁异常点外围，疏散可能受影响人员并布置连续监测。":
+        selected==="breach" ? "建立外围警戒，测量覆盖边界；进入覆盖区前确认回收方案。":
+        "保护周边公众，确认目标活动范围并评估沟通、隔离或收容条件。";
+      const hidden=[
+        "现实地点："+location[0]+"（"+location[1]+"）","现场报告："+report,
+        "完整梦境场景："+scene.description,
+        "现实强度真相："+(selected==="breach"?"裂隙处约 0.60，梦境覆盖区约 0.80。":"局部现实水平出现短时下降，尚未形成稳定裂隙。")
+      ];
+      if (entity) hidden.push("实体档案："+entity.morphology+"｜"+entity.form+"｜"+entity.material+"；"+entity.appearance+"；态度："+entity.attitude);
+      return {
+        title:type.label+" · "+location[0], eventType:type.label, priority,
+        known:"事件类型："+type.label+"\n初始情报："+known+"\n现实地点："+location[0]+"（"+location[1]+"）\n人员报告："+report,
+        investigation:"人员与边界："+investigation+"\n现场异常：核对影像、痕迹与环境后确认异常性质。",
+        hiddenTruth:hidden.join("\n"), tasks:"1. "+tasks+"\n2. 记录已确认信息与仍待核实事项。",
+        aiRule:"开场只提供管控局已知部分；隐藏事实只能在完成对应调查后揭示。"
+      };
+    }
+    function inlineMaterial(generator,subject) {
+      if (generator==="scene") {
+        const result=dreamInspiration(subject||"现场");
+        return {text:result.description,state:"异常",place:result.location};
+      }
+      if (generator==="human-npc") {
+        const result=rollProfile(), age=Number(result.age)||18;
+        return {text:result.appearance+"\n"+result.trait,age:age,gender:result.gender,
+          appearance:result.appearance,personality:result.trait,style:result.style,traits:result.features,stats:result.stats};
+      }
+      if (generator==="npc") {
+        const entity=inlineCaseEntity();
+        return Object.assign({text:entity.appearance},entity);
+      }
+      throw new Error("不支持的素材生成器："+generator);
     }
     function requestGeneratedCase(eventType) {
-      return loadCaseGenerator().then(frame=>new Promise((resolve,reject)=>{
-        const requestId="case-"+Date.now()+"-"+(++caseRequestSequence);
-        const timeout=window.setTimeout(()=>{
-          pendingCaseRequests.delete(requestId);
-          reject(new Error("案件生成超时，请重试。"));
-        },65000);
-        pendingCaseRequests.set(requestId,{frame:frame,resolve:resolve,reject:reject,timeout:timeout});
-        try {
-          frame.contentWindow.postMessage({type:"acb.case-generator.request",requestId:requestId,eventType:eventType},"*");
-        } catch (error) {
-          window.clearTimeout(timeout); pendingCaseRequests.delete(requestId); reject(error);
-        }
-      }));
+      return Promise.resolve().then(()=>inlineCaseRecord(eventType));
     }
     function requestGeneratedMaterial(generator,subject) {
-      return loadCaseGenerator().then(frame=>new Promise((resolve,reject)=>{
-        const requestId="material-"+Date.now()+"-"+(++caseRequestSequence);
-        const timeout=window.setTimeout(()=>{
-          pendingCaseRequests.delete(requestId);
-          reject(new Error("素材生成超时，请重试。"));
-        },65000);
-        pendingCaseRequests.set(requestId,{frame:frame,resolve:resolve,reject:reject,timeout:timeout});
-        try {
-          frame.contentWindow.postMessage({
-            type:"acb.material-generator.request",
-            requestId:requestId,
-            generator:generator,
-            action:"generate",
-            subject:subject
-          },"*");
-        } catch (error) {
-          window.clearTimeout(timeout); pendingCaseRequests.delete(requestId); reject(error);
-        }
-      }));
+      return Promise.resolve().then(()=>inlineMaterial(generator,subject));
     }
     function validGeneratedCase(record) {
       return record && caseRecordFields.every(field=>typeof record[field]==="string") &&
@@ -1502,12 +1515,26 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       return String(Math.floor(time/60)).padStart(2,"0")+":"+String(time%60).padStart(2,"0");
     };
     const careerTemplates = {
-      intelligence: {id:"intelligence",department:"情报部",role:"情报员",urgent:false},
-      operations: {id:"operations",department:"行动部",role:"外勤成员",urgent:true}
+      intelligence: {id:"intelligence",name:"情报部 · 情报员",department:"情报部",role:"情报员",location:"info",urgent:false,caseAccess:false,fieldWork:false},
+      operations: {id:"operations",name:"行动部 · 外勤成员",department:"行动部",role:"外勤成员",location:"lounge",urgent:true,caseAccess:true,fieldWork:true},
+      transgressor: {id:"transgressor",name:"跨越者 · 下沉作业员",department:"跨越者",role:"下沉作业员",location:"info",urgent:false,caseAccess:false,fieldWork:true}
     };
     function careerTemplate(d) {
       const profile=d && d.profile || {};
+      if (profile.careerId && careerTemplates[profile.careerId]) return careerTemplates[profile.careerId];
       return profile.department==="行动部" ? careerTemplates.operations : careerTemplates.intelligence;
+    }
+    function applyCareerProfile(profile) {
+      const selected=careerTemplates[profile.careerId] || careerTemplates.intelligence;
+      profile.careerId=selected.id; profile.department=selected.department; profile.role=selected.role;
+      return profile;
+    }
+    function careerSelector(profile,prefix) {
+      const selected=careerTemplates[profile.careerId] ? profile.careerId :
+        profile.department==="行动部" ? "operations" : "intelligence";
+      return '<div class="field"><label for="'+prefix+'-careerId">职业模板</label><select id="'+prefix+'-careerId" name="careerId">'+
+        Object.values(careerTemplates).map(template=>'<option value="'+template.id+'"'+(selected===template.id?' selected':'')+'>'+esc(template.name)+'</option>').join("")+
+        '</select></div>';
     }
     const careerHasUrgentWork = d => careerTemplate(d).urgent;
     const legacyUrgent = d => careerHasUrgentWork(d) && d.stage>=3 && d.stage<=5;
@@ -2060,8 +2087,9 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       return output.join("");
     }
     function freshData(profile) {
+      applyCareerProfile(profile);
       return {
-        version:1, profile:Object.assign({},profile,{department:"情报部",role:"情报员"}), world:"", worldEntries:defaultWorldEntries.map(entry=>Object.assign({},entry)), worldRevision:2, worldReview:[], stage:0, location:"info", people:presetPersonnel.map(preparedPresetPerson), presetPersonnelVersion:5, ideas:[], cases:[], sceneLog:[], work:freshWork(),
+        version:1, profile:Object.assign({},profile), world:"", worldEntries:defaultWorldEntries.map(entry=>Object.assign({},entry)), worldRevision:2, worldReview:[], stage:0, location:careerTemplates[profile.careerId].location, people:presetPersonnel.map(preparedPresetPerson), presetPersonnelVersion:5, ideas:[], cases:[], sceneLog:[], work:freshWork(),
         read:{}, entries:[], messages:[
           { id:"m1", thread:"group:duty", from:"值班指派员", channel:"情报部 · 值班群", time:"20:00", text:"夜班交接已开始。先核对监控室转来的线索来源和时间，再决定是否需要联系线人或调阅旧案。" },
           { id:"m2", from:"线上成员", channel:"情报部 · 工作交接", time:"20:05", text:"工位上放着一份待核实记录；原始监控副本仍由监控室保管，未确认部分我已单独标出。" }
@@ -2301,7 +2329,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         '</div><p class="welcome-footer">SUGARCUBE · 试玩框架<br>角色与事件均为示例内容</p></main></div>';
     }
     function create() {
-      return '<div class="shell">' + header() + '<main><button class="back" data-action="welcome">‹ 返回</button><p class="eyebrow">PERSONNEL FILE / 员工档案</p><h1>建立你的档案</h1><p class="sub">按身份抽取灵感，可自由修改；姓名为临时称呼。</p><div class="section"><button class="button" type="button" data-action="profile-reroll">重新抽取人设</button></div><form id="create-form"><div class="field"><p class="minor">试玩职位：情报部 · 情报员</p></div>' + profileFormFields(ui.startDraft,"employee") + '<button class="button primary wide" type="submit">确认入职</button></form></main></div>';
+      return '<div class="shell">' + header() + '<main><button class="back" data-action="welcome">‹ 返回</button><p class="eyebrow">PERSONNEL FILE / 员工档案</p><h1>建立你的档案</h1><p class="sub">按身份抽取灵感，可自由修改；姓名为临时称呼。</p><div class="section"><button class="button" type="button" data-action="profile-reroll">重新抽取人设</button></div><form id="create-form">'+careerSelector(ui.startDraft,"employee")+profileFormFields(ui.startDraft,"employee")+'<button class="button primary wide" type="submit">确认入职</button></form></main></div>';
     }
     function sceneObjects(d) {
       const active=d.work.active && findMission(d.work.active.id);
@@ -2916,7 +2944,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function profile() {
       const p=getData().profile;
-      return back("档案") + '<p class="eyebrow">PERSONNEL FILE / 员工档案</p><h1>员工档案</h1><p class="sub">'+esc((p.department||"情报部")+" · "+(p.role||"情报员"))+'</p><button class="button" type="button" data-action="stats-open" data-value="profile">人物属性</button><form id="profile-form">'+profileFormFields(p,"profile")+'<button class="button primary" type="submit">保存档案</button>' + (ui.result?'<div class="feedback" role="status">'+esc(ui.result)+'</div>':'') + '</form>';
+      return back("档案") + '<p class="eyebrow">PERSONNEL FILE / 员工档案</p><h1>员工档案</h1><p class="sub">'+esc((p.department||"情报部")+" · "+(p.role||"情报员"))+'</p><button class="button" type="button" data-action="stats-open" data-value="profile">人物属性</button><form id="profile-form">'+careerSelector(p,"profile")+profileFormFields(p,"profile")+'<button class="button primary" type="submit">保存档案</button>' + (ui.result?'<div class="feedback" role="status">'+esc(ui.result)+'</div>':'') + '</form>';
     }
     function statsCharacter() {
       return ui.statsTarget==="profile"?getData().profile:ui.statsTarget==="staff"?staff[ui.staffId]:findPerson(ui.personId);
@@ -3774,8 +3802,10 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         if (!name) { const field=form.querySelector('[name="name"]'); field.setCustomValidity("请填写姓名。"); field.reportValidity(); field.addEventListener("input",()=>field.setCustomValidity(""),{once:true}); return; }
         const profile=form.id==="profile-form" ? Object.assign({},getData().profile) : {};
         profileFields.forEach(([field])=>{profile[field]=String(values.get(field)||"").trim();});
+        profile.careerId=String(values.get("careerId")||profile.careerId||"intelligence");
+        applyCareerProfile(profile);
         if (form.id==="create-form") { State.variables.acb=freshData(profile); ui.chatDrafts={}; ui.screen="game"; ui.tab="today"; ui.detail=""; }
-        else { getData().profile=profile; ui.result="员工档案已保存。"; }
+        else { getData().profile=profile; getData().location=careerTemplate(getData()).location; ui.result="员工档案已保存。"; }
       } else if (form.id==="world-form") { getData().world=String(values.get("world")||"").trim(); ui.result="世界观记录已保存。"; }
       else if (form.id==="world-entry-form") {
         const entry={};
