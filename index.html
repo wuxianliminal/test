@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101321">
   <meta name="application-name" content="SugarCube">
   <meta name="version" content="2.37.3">
-  <title>异常管控局｜夜班终端 v0.1.2</title>
+  <title>异常管控局｜夜班终端 v0.1.3</title>
   <script>
 
 if(document.head&&document.addEventListener&&document.querySelector&&Object.create&&Object.freeze&&JSON){document.documentElement.setAttribute("data-init", "loading");
@@ -365,7 +365,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     const aiSchema = "acb.ai.v1";
     const aiTaskActions = ["travel","inspect","compare","talk","report","wait"];
     const aiMaterialCategories = ["character","place","object","clue","event"];
-    const ui = { screen: "welcome", tab: "today", detail: "", place: "", message: "", chatDrafts:{}, result: "", sceneNotice:"", feedbackArea:"", noteResult:"", error: "", storageWarning: "", aiDraft:null, aiStatus:"", aiTesting:false, aiImportText:"", aiImportStatus:"", aiTaskDraft:null, aiTaskStatus:"", aiTaskGenerating:false, aiDialogueDraft:null, aiDialogueStatus:"", aiDialogueGenerating:false, aiMaterialDraft:null, aiMaterialStatus:"", aiMaterialGenerating:false, backTab:"today", personId:"", personBack:"people", personDialogBack:"", staffId:"", staffBack:"people", staffDialogBack:"scene", workRecordIndex:-1, workRecordReturn:null, ideaDraft:null, ideaId:"", ideaType:"dream", ideaGenerating:false, ideaGeneration:0, ideaError:"", caseDraft:null, caseId:"", caseType:"random", caseGenerating:false, caseGeneration:0, caseError:"", startDraft:null, libraryBack:"archive", resourcesBack:"archive-settings", libraryGroup:"", libraryNumber:"", taskReturn:null, mapTarget:"", mapArea:"", mapOverview:true, rosterId:"", rosterDepartment:"", worldEntryId:"" };
+    const ui = { screen: "welcome", tab: "today", detail: "", place: "", message: "", chatDrafts:{}, result: "", sceneNotice:"", feedbackArea:"", noteResult:"", error: "", storageWarning: "", aiDraft:null, aiStatus:"", aiTesting:false, aiImportText:"", aiImportStatus:"", aiTaskDraft:null, aiTaskStatus:"", aiTaskGenerating:false, aiDialogueDraft:null, aiDialogueStatus:"", aiDialogueGenerating:false, aiMaterialDraft:null, aiMaterialStatus:"", aiMaterialGenerating:false, presetRefreshRunning:false,presetRefreshPauseRequested:false, backTab:"today", personId:"", personBack:"people", personDialogBack:"", staffId:"", staffBack:"people", staffDialogBack:"scene", workRecordIndex:-1, workRecordReturn:null, ideaDraft:null, ideaId:"", ideaType:"dream", ideaGenerating:false, ideaGeneration:0, caseDraft:null, caseId:"", caseType:"random", caseGenerating:false, caseGeneration:0, caseError:"", startDraft:null, libraryBack:"archive", resourcesBack:"archive-settings", libraryGroup:"", libraryNumber:"", taskReturn:null, mapTarget:"", mapArea:"", mapOverview:true, rosterId:"", rosterDepartment:"", worldEntryId:"" };
     const places = {
       lounge:{name:"行动部办公室",kind:"行动部",description:"没有出勤或简报时，队员在这里处理巡逻记录、任务报告和日常安排；每个人都有自己的工位。",people:["值班指派员 · 正在核对巡逻安排"]},
       training:{name:"训练场",kind:"行动部",description:"训练区里传来短促的脚步声，基地武装教官正在带队员进行日常练习。",people:["训练教官 · 正在指导新人","新人队员 · 正在参加训练"]},
@@ -1040,6 +1040,10 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         "消息习惯：根据人物习惯自然选择一条完整消息，或拆成1—3条短消息；标点使用符合人物，不强制每条完整句，也不强制省略标点。"
       ].join("\n");
     }
+    function presetVoiceIndex(seed) {
+      const match=/^preset-coworker-(\d+)$/.exec(String(seed||""));
+      return match?Number(match[1])-1:-1;
+    }
     function legacyCoworkerSpeechProfile(character, seed) {
       const source=character||{}, role=String(source.role||"同事"), name=String(source.name||"角色");
       const personal=String(source.personality||source.profile||"").trim();
@@ -1061,7 +1065,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         "对新后辈：耐心解释记录方法，不把错误等同于推卸责任。对熟悉同伴：会直说责任边界，也给对方补充背景的机会。",
         "消息习惯：倾向先发一句回应，再补一条来源或后续安排；避免长段独白。常用逗号串联思路，结尾多用句号，少用感叹号。"
       ].join("\n");
-      const presetIndex=Array.isArray(presetPersonnel)?presetPersonnel.findIndex(person=>person.id===seed||person.name===name):-1;
+      const presetIndex=presetVoiceIndex(seed);
       const voiceVariants=[
         "句子短而明确，句号收尾；只在确有疑问时用问号。",
         "语气温和，常用逗号留出停顿；避免连续感叹号。",
@@ -1084,7 +1088,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function coworkerSpeechProfile(character, seed) {
       const source=character||{}, role=String(source.role||"同事"), name=String(source.name||"角色");
-      const presetIndex=Array.isArray(presetPersonnel)?presetPersonnel.findIndex(person=>person.id===seed||person.name===name):-1;
+      const presetIndex=presetVoiceIndex(seed);
       const voiceVariants=[
         "短句明确，句号收尾；只在确有疑问时用问号。",
         "语气温和，常用逗号留出停顿；避免连续感叹号。",
@@ -1372,20 +1376,13 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         prefix+pick(fullPools.dream["6"])+pick(fullPools.dream["7"])+connector+pick(fullPools.dream["8"])+"。";
       return {location,description,ending:pick(fullPools.dream["4"]).replace(/\[USER\]/g,()=>subject)};
     }
-    const crossingMotifs=[
-      {name:"回声",dream:"所有回声都比原声晚三秒；若有人在回声结束前回应，站台的出口会向声源移动。",ability:"听见近处声音的回声并判断其大致方向，不能辨认被遮挡的内容；每次使用会暂时混淆本人刚说过的话。",lost:"一枚裂纹音叉，敲击后只会在三秒后响起，并总把持有人引向异梦中的声源。"},
-      {name:"雨线",dream:"雨只会落在离开过的人身上；沿着同一滴雨形成的水线返回，才能找到醒来的方向。",ability:"短暂看清近处雨滴或水迹指向的连续路径，不能创造或改变水流；离开水迹范围后方向感会变差。",lost:"一把缺一根伞骨的旧伞，伞沿留下的水线总朝向梦里的出口，也可能指向错误的旧路线。"},
-      {name:"刻度",dream:"房间内所有钟表每经过一扇门就慢一格；重复校准只会让门后的时间差扩大。",ability:"触碰物件时感知它最近一次明显状态变化的大致先后顺序，不能得知具体日期或原因；过度使用会短暂失去时间感。",lost:"一只停在不同刻度的怀表，指针变化与异梦中门后的钟差一致，但无法单独证明哪一处时间正确。"},
-      {name:"门缝",dream:"门后空间会沿着最窄的缝隙延伸；越用力推门，通路越远，只有保持原宽度才可返回。",ability:"短暂感知视线内狭窄通道是否连续，不能看见通道另一端或穿透实体；使用后会对距离估计不准。",lost:"一枚弯曲的门闩，只能卡住与梦中同宽的门缝；放大或缩小间隙都会失效。"}
-    ];
     function crossingProfilePackage(subject) {
-      const motif=pick(crossingMotifs), dream=dreamInspiration(subject);
-      dream.description+="\n\n贯穿规则（"+motif.name+"）："+motif.dream;
+      const dream=dreamInspiration(subject), ability=abilityInspiration();
+      const lost=lostEntityInspiration(subject,dream.location,true);
       return {
-        motif:motif.name,
         dream:dream,
-        ability:"【"+motif.name+"主题】"+motif.ability,
-        lost:"【"+motif.name+"主题失物】"+motif.lost+" 来源尚不确定；目前可观察到的效应不等于已确认的实体意图。它与异梦规则同源，是否由同一异常机制造成仍待核实。"
+        ability:ability,
+        lost:lost+"\n\n关联记录：此失物针对该角色的坐标，出现在异梦场景「"+dream.location+"」相关记录中；它与异能的关系尚未确认，不将失物效应套用到角色能力上。"
       };
     }
     function ensureMinorCustodyHistory(character) {
@@ -1537,14 +1534,14 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const age=pick(fullPools.npc["2"]), gender=pick(["男性","女性"]);
       const identity=randomIdentity(false), crosser=identity==="跨越者", minor=Number.parseInt(age,10)<18;
       const packageData=crosser?crossingProfilePackage("你"):null, personality=personalityInspiration();
-      const personal=personalTrait(minor);
+      const personal=personalTrait(minor), features=[personal].concat(npcFeatures(minor,3,[personal]));
       const numbers=["力量","敏捷","感知","耐力","体质","现实强度","社会","道德","进攻","敏感","稳定"];
       const profile={
         name:"新员工",gender:gender,age:age,species:"人类",identity:identity,isTransgressor:crosser,
         appearance:humanAppearance(age,gender),
         trait:personality.trait,style:personality.style,speech_profile:defaultSpeechProfile({trait:personality.trait,style:personality.style}),
-        features:[personal].concat(npcFeatures(minor,3,[personal])).map(feature=>feature.text).join("；"),
-        history:"",
+        features:features.map(feature=>feature.text).join("；"),
+        history:features.filter(feature=>feature.axis==="history").map(feature=>feature.text).join("；"),
         ability:packageData?packageData.ability:"",
         dream:packageData?packageData.dream.description:"",lost:packageData?packageData.lost:"",dreamEnding:packageData?packageData.dream.ending:"",
         stats:numbers.map(name=>name+" "+(1+Math.floor(Math.random()*10))).join(" · ")
@@ -1993,33 +1990,33 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function materialExample(kind) {
       const examples={
-        profile:{title:"许澄 · 情报员人物档案",fields:[
-          ["姓名","许澄"],["年龄","27岁"],["生物种类","人类"],["身份类别","稳定者"],["部门","情报部"],["职位","情报员"],
-          ["外貌","深棕低马尾，常穿便于行动的素色衬衫；随身带细发夹和纸质便签。"],
-          ["性格","细致谨慎，擅长记住谈话中的小变化；遇到矛盾信息会先追问来源，不急着判断说话者动机。"],
-          ["经历","曾在旧案复核中发现转述时间与原始记录不符，此后习惯把亲见、转述和推测分开登记；这段经历不代表她已掌握当前事件真相。"],
-          ["与玩家的关系","同一班次的工作搭档，愿意协助核对资料；尚未建立私交，不预设信任或亲密关系。"],
-          ["说话方式","日常：先回应问题，再补充一条可核对的信息，语气安静、谨慎。会议或一般正式场合：完整说明来源、时间和待核实处，不把开会当成紧急状况。真正出现人身危险时：先给出安全与联络要点，短句直说；风险解除后恢复平常节奏。对新后辈：耐心解释记录方法，鼓励继续提问，不替对方下结论。对熟悉同伴或上级：按实际信任与职务调整称呼，可直接指出证据缺口但不替对方揣测动机。消息习惯：通常一条完整短消息，必要时拆成“已确认”和“待核实”两条；句号为主，少用感叹号，保留自然停顿。"]
+        profile:{title:"郁知微 · 设备师人物档案",fields:[
+          ["姓名","郁知微"],["年龄","31岁"],["生物种类","人类"],["身份类别","稳定者"],["部门","科研部"],["职位","设备师"],
+          ["外貌","黑发在脑后随手挽起，工作服口袋里放着记号笔；指腹有浅淡的工具磨痕。"],
+          ["性格","严谨务实，习惯先核对读数和设备状态；对流程有耐心，但不喜欢含糊交接。"],
+          ["经历","曾负责民用检测仪器的维护，一次复核发现记录单位前后不一致，及时暂停了错误校准。加入科研部后仍坚持保留原始读数和操作记录。"],
+          ["与玩家的关系","刚认识的同事，暂时以工作配合为主；是否熟悉或信任会随实际互动发展。"],
+          ["说话方式","日常：语气平实，常用短句；偶尔用干巴巴的玩笑回应熟人，不主动长篇解释。会议或一般正式场合：按数据、依据、待确认项依次说明，尊重流程但不把会议写成危机。真正出现人身危险时：先说停止操作、撤离或联络等必要行动，短句明确；安全后恢复平时语气。对新后辈：先讲清操作风险和检查步骤，允许提问，不因资历训人。对熟悉同伴或上级：可以直接指出记录遗漏，也会按真实关系调整称呼和礼貌。消息习惯：偏好无标点的短消息，例如“我看一下”“先别通电”“我一会儿到”；需要解释时再补一条，不强行拆句。"]
         ]},
-        nonhuman:{title:"档案室的回声蜥",fields:[
-          ["名称","档案室的回声蜥"],["形态","约三十厘米长，身体像半透明的灰褐色蜥蜴，背脊有一列薄片状突起。"],["外观","在侧光下能看见薄片边缘轻微振动；没有发现稳定的眼部反光，皮肤表面无明显伤口。"],
-          ["行为","通常贴墙缓慢移动；听到短促敲击后会停下，并朝声音最后一次反射的位置转头。未观察到主动追逐人员。"],["活动规则","目前只在档案室关闭主灯后出现；连续敲击三次会使其改变方向，规则仍需重复观察。"],
-          ["威胁与边界","未确认攻击行为；靠近时可能造成短暂方向误判。不要因其朝向某人就推断敌意。"],["沟通或接触方式","先保持距离，用单次轻敲观察反应；避免多人同时发声，以免无法区分刺激来源。"],
-          ["限制","当前记录只覆盖档案室两次夜班；无法确认其是否能离开房间或识别说话内容。"]
+        nonhuman:{title:"储藏室的灰背蜥",fields:[
+          ["名称","储藏室的灰背蜥"],["形态","约三十厘米长，身体像灰褐色蜥蜴，背脊有一列薄片状突起。"],["外观","侧光下能看见薄片边缘的旧磨痕；没有发现稳定的眼部反光，皮肤表面无明显伤口。"],
+          ["行为","通常贴墙缓慢移动；门打开时会停下并缩到架子后方。未观察到主动追逐人员。"],["活动规则","目前只在储藏室夜班记录中出现；环境温度变化时活动频率似乎增加，仍需重复观察。"],
+          ["威胁与边界","未确认攻击行为；不要因其回避人员就推断它已被驯化或可以接触。"],["沟通或接触方式","先保持距离并记录环境变化；避免用食物或徒手接触测试其反应。"],
+          ["限制","当前记录只覆盖储藏室两次夜班；无法确认其是否能离开房间或识别说话内容。"]
         ]},
-        dream:{title:"末班广播的旧站台",fields:[
-          ["场景","细雨中的旧站台只有一盏暖黄灯，铁轨向两侧延伸，远处每隔几分钟传来列车声，却看不到车身。"],
-          ["空间结构","走入站房会从另一端回到候车棚；站牌背后有一条可见尽头的窄廊。空间闭环目前仅由一名梦者报告。"],
-          ["进入与离开","入口出现在梦者熟悉的候车地点。站牌背面写有手绘末班时间；同行者复述后灯光范围内出现返回通道，但尚未验证是否为普遍规律。"],
-          ["运行规则","广播报出不存在的站名时，站台钟会倒退一分钟；离开灯光范围后雨声会盖过同行者的声音。"],
-          ["威胁","没有确认实体。追逐列车声可能导致方向迷失，不能据此认定站台主动攻击。"],["线索","站房内有三张日期不同、却标注同一班列车的时刻表；可比对墨迹和钟表倒退时段。"],
-          ["可能结果","验证广播与时钟关系后，可尝试按末班时间撤回候车棚；未验证前追向轨道可能使队伍分散。"]
+        dream:{title:"灯灭后缩短的检修走廊",fields:[
+          ["场景","一条安静的检修走廊，两侧是关闭的设备间；顶灯熄灭后，远端出口看起来比先前更近。"],
+          ["空间结构","走廊有四扇编号设备门和一个安全出口；转角处的墙面标记可用于确认是否回到原处。"],
+          ["进入与离开","入口出现在梦者熟悉的工作场所。出口门能否开启尚未确认；同行者记录门牌变化后，才发现走廊长度存在差异。"],
+          ["运行规则","顶灯熄灭时，墙面标记之间的距离会缩短；重新点亮后位置恢复，但标记顺序偶尔变化。"],
+          ["威胁","没有确认实体。灯灭时快速移动可能撞上设备或同伴；不能据此认定走廊会主动伤人。"],["线索","墙面标记的排列在灯灭前后出现差异；可用固定机位照片核对位置变化。"],
+          ["可能结果","验证灯光与标记变化的关系后，可尝试沿已记录的安全出口撤回；未验证前不应分散队伍或触碰设备。"]
         ]},
-        ability:{title:"短时回声定位",fields:[
-          ["能力效果","跨越者可辨认近处一段声音的主要反射方向，帮助判断空旷走廊或房间的大致结构。"],
-          ["触发条件","需要本人清醒并听见原始声音；持续专注数秒后才能形成方向判断。"],["作用范围","约同一房间或相邻短走廊，隔墙、强噪声或多人同时说话会显著降低可靠性。"],
-          ["明确限制","不能听清被遮挡的谈话、识别说话者，也不能确认回声产生原因；无声目标无法探测。"],["代价","连续使用后会出现短时耳鸣和对自身语音的定位混淆。"],
-          ["反制或规避","使用普通声学设备复核；现场人员可停止交谈、单次敲击以减少混响来源。"]
+        ability:{title:"短时辨认金属振动",fields:[
+          ["能力效果","跨越者可察觉手边金属物件的振动变化，辅助发现设备是否仍在运转。"],
+          ["触发条件","需要直接接触金属表面并保持注意力；数秒后才能区分持续振动与偶发碰撞。"],["作用范围","仅限接触的物件及与其直接相连的结构，隔离垫会阻断感知。"],
+          ["明确限制","不能读取设备数据、判断故障原因或隔空影响设备；无振动的异常无法察觉。"],["代价","连续使用后指尖会发麻，难以分辨轻微触觉。"],
+          ["反制或规避","以校准过的振动传感器复核；需要时先停机并按设备规程检查。"]
         ]},
         event:{title:"监控记录时间偏移",fields:[
           ["事件经过","夜班复核时发现一段走廊画面的播放器时间比值班日志晚约四分钟；目前只确认显示时间不同，未确认发生现实异常。"],
@@ -2054,12 +2051,12 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
           ["可复核方式","检查原始文件元数据、设备时区设置和纸质交接记录；确认录音是否经过导出或转码。"],["支持的判断","说明文件时间与登记时间不同，需要核对各自的时间来源。"],
           ["尚不能证明","不能单独证明时间异常、伪造记录或任何人员故意修改文件。"],["后续调查方向","联系监控室确认设备时钟，保留原始文件校验值，并询问录音交接流程。"]
         ]},
-        lost:{title:"总慢一格的旧怀表",fields:[
-          ["失物名称","总慢一格的旧怀表"],["来源","由梦者在异梦醒来后发现于床边；尚未确认是否随梦带出或原本属于个人物品。"],
-          ["观察到的特征","银色表壳有细小划痕，分针每次跨过刻度时会停顿；表盘背面刻着一段无法辨认的旧编号。"],
-          ["效应与限制","靠近异梦站牌时，怀表会比墙钟慢约一分钟；离开后差异逐渐消失。只有两次记录，不能视作可靠计时器。"],
-          ["与异梦/主体的关系","梦者报告站台广播响起时怀表也会停顿；这一关联提示两者可能共享时间主题，但尚未证明因果。"],
-          ["不确定之处","编号来源、表的所有权、停顿机制与异梦规则均未确认；不要据此推断怀表有意引导梦者。"]
+        lost:{title:"无字白瓷牌",fields:[
+          ["失物名称","无字白瓷牌"],["来源","由梦者在异梦醒来后发现于床边；尚未确认是否随梦带出或原本属于个人物品。"],
+          ["观察到的特征","椭圆形白瓷牌边缘有一道浅缺口，表面没有可辨识的文字；背面残留少量灰色粉末。"],
+          ["效应与限制","放在封闭纸袋中一段时间后，表面会出现新的细小裂纹；取出后变化停止。记录次数有限，不能确认是否由环境湿度造成。"],
+          ["与异梦/主体的关系","梦者记得异梦里曾见过相似形状，但颜色和缺口位置不一致；目前只有主观联想，未确认关联。"],
+          ["不确定之处","瓷牌的来源、裂纹形成机制及其与异梦的关系均未确认；不要据此推断它有意引导梦者。"]
         ]}
       };
       const example=examples[kind];
@@ -2100,11 +2097,11 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         },
         material_detail:{
           schema:aiSchema,type:"material_detail",context_refs:["lore-162","lore-186"],
-          payload:{title:"雨线尽头的旧站台",material_kind:"dream",category:"event",fields:[
-            {name:"场景",value:"一座被细雨包围的旧站台，候车棚里亮着一盏暖黄灯。远处列车声每隔几分钟响起，却始终看不到车身。"},
-            {name:"空间结构",value:"站台沿铁轨向两侧延伸；走进站房会从另一端回到候车棚。售票窗后有一条可见尽头的窄廊。"},
-            {name:"进入与离开",value:"入口通常出现在睡梦者熟悉的候车地点。离开需要找到站牌背面的手写末班时间，并由同行者复述一次；当前是否适用于所有人仍待验证。"},
-            {name:"运行规则",value:"每当广播报出不存在的站名，站台钟会倒退一分钟；离开灯光范围后，雨声会盖过同行者的声音。"},
+          payload:{title:"灯灭后缩短的检修走廊",material_kind:"dream",category:"event",fields:[
+            {name:"场景",value:"一条安静的检修走廊，两侧是关闭的设备间；顶灯熄灭后，远端出口看起来比先前更近。"},
+            {name:"空间结构",value:"走廊有四扇编号设备门和一个安全出口；转角处的墙面标记可用于确认是否回到原处。"},
+            {name:"进入与离开",value:"入口出现在梦者熟悉的工作场所。出口门能否开启尚未确认；同行者记录门牌变化后，才发现走廊长度存在差异。"},
+            {name:"运行规则",value:"顶灯熄灭时，墙面标记之间的距离会缩短；重新点亮后位置恢复，但标记顺序偶尔变化。"},
             {name:"威胁",value:"没有确认实体。重复追赶列车声可能使人迷失方向，不能据此断定站台主动攻击。"},
             {name:"线索",value:"站房里有三张日期不同、却写着同一班车的旧时刻表；墨迹与站台钟的倒退时段可以交叉核对。"},
             {name:"可能结果",value:"确认广播与钟表的对应关系后，队伍可尝试按末班时间撤出；若未验证规则，贸然追向轨道可能导致分散。"}
@@ -2185,159 +2182,76 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         .concat(Object.keys(staff).map(id=>({id:"staff:"+id,name:staff[id].name,department:staff[id].department,position:staff[id].role,team:staff[id].team||"",role:[staff[id].department,staff[id].role].join(" · "),location:staff[id].location})))
         .concat(d.people.map(person=>({id:"person:"+person.id,name:person.name,department:person.department||"",position:person.role||"",team:person.team||"",role:[person.department,person.role].filter(Boolean).join(" · "),location:person.location,workTemplate:person.workTemplate||""})));
     }
-    const presetPersonnel = [
-      {id:"preset-tang-zhiyao",name:"唐知遥",department:"行动部",role:"外勤成员",team:"第一机动小队",location:"lounge",gender:"女",age:"29",species:"人类",identity:"跨越者",hairColor:"黑色",eyeColor:"深褐色",hairstyle:"齐肩外翘发",appearance:"眉眼利落，常把袖口卷到手肘。",personality:"爽快、耐心，遇到突发状况反而更冷静。",style:"先确认队友和出口，再检查装备。",ability:"可让一小段已接触的坚实表面稳定数秒，方便固定支点；不能改变物体性质，过度使用会使指尖暂时失去触觉。",dream:"她的异梦是一座雨夜桥梁，桥面每隔一段就回到原点，远处始终亮着一盏暖黄路灯。",lost:"一枚磨损的铜色桥钉，总想把她钉在某个熟悉的路口。",statValues:rolledStats([7,8,7,8,7,7,7,6,8,5,8])},
-      {id:"preset-zhou-zheng",name:"周铮",department:"行动部",role:"外勤成员",team:"第一机动小队",location:"lounge",gender:"男",age:"34",species:"人类",identity:"跨越者",hairColor:"深棕色",eyeColor:"墨绿色",hairstyle:"短发微卷",appearance:"肩背结实，鼻梁有一道旧伤。",personality:"话少可靠，对新人很有耐心。",style:"习惯把装备逐项清点两遍。",ability:"能把自己承受的一次冲击延后数秒释放，不能消除伤害；使用后肌肉会明显发颤。",dream:"他的异梦是一条没有尽头的地下通道，所有脚步声都从身后传来。",lost:"一只倒走的旧怀表，总在他准备停下时重新开始走动。",statValues:rolledStats([8,6,7,9,8,7,5,8,7,4,8])},
-      {id:"preset-xu-cheng",name:"许澄",department:"情报部",role:"情报员",location:"info",gender:"女",age:"27",species:"人类",identity:"跨越者",hairColor:"深棕色",eyeColor:"灰褐色",hairstyle:"低马尾",appearance:"衣着像普通办公室职员，习惯用细发夹固定碎发。",personality:"细致谨慎，擅长记住谈话里的小变化。",style:"先确认消息来源，再把未证实部分单独标出。",ability:"能较清晰地回忆亲耳听过的一句话的语气与停顿，无法判断内容真假；过度使用会引发头痛。",dream:"她的异梦像一间层层相连的档案室，抽屉里的日期总比现实晚一天。",lost:"一张没有字迹的薄纸，会吸引她去寻找尚未核实的消息来源。",statValues:rolledStats([4,5,9,5,5,7,8,8,3,7,7])},
-      {id:"preset-wen-he",name:"闻鹤",department:"情报部",role:"情报员",location:"info",gender:"男",age:"31",species:"人类",identity:"稳定者",hairColor:"黑色",eyeColor:"深棕色",hairstyle:"侧分短发",appearance:"戴细框眼镜，随身带一本旧笔记本。",personality:"温和健谈，熟悉不同街区的生活习惯。",style:"整理线索时保留原话和发生时间。",statValues:rolledStats([4,5,8,5,5,6,9,7,4,8,7])},
-      {id:"preset-lin-qiao",name:"林桥",department:"情报部",role:"线上成员",location:"monitoring",gender:"男",age:"26",species:"人类",identity:"稳定者",hairColor:"黑褐色",eyeColor:"灰绿色",hairstyle:"略长碎发",appearance:"常穿深色连帽衫，桌边总有冷掉的咖啡。",personality:"专注、慢热，对重复信息格外敏感。",style:"先筛选重复上报，再标记需要人工核实的部分。",statValues:rolledStats([3,6,9,5,5,8,5,6,2,7,6])},
-      {id:"preset-luo-qing",name:"罗晴",department:"情报部",role:"线上成员",location:"monitoring",gender:"女",age:"33",species:"人类",identity:"稳定者",hairColor:"蓝黑色",eyeColor:"琥珀色",hairstyle:"利落短发",appearance:"常佩戴一副降噪耳机，讲话干脆。",personality:"思路清晰，表达直接但不武断。",style:"不凭单条记录下结论，交接时附上判断依据。",statValues:rolledStats([4,6,8,6,6,7,8,7,4,6,8])},
-      {id:"preset-su-yan",name:"苏砚",department:"科研部",role:"设备师",location:"workshop",workTemplate:"precision",gender:"女",age:"30",species:"人类",identity:"跨越者",hairColor:"乌黑色",eyeColor:"浅棕色",hairstyle:"低髻",appearance:"指尖常沾着擦拭设备留下的浅灰。",personality:"安静专注，爱惜工具，也不喜欢赶工。",style:"检修前后都登记编号和设备状态。",ability:"触摸设备时能感知细微振动的变化，不能读出设备数据或代替仪器；连续使用会使双手发麻。",dream:"她的异梦是一座被雾覆盖的钟表工坊，所有齿轮都在不同的时间转动。",lost:"一枚停在错误刻度上的螺帽，总试图回到已经拆下它的机器里。",statValues:rolledStats([5,4,8,6,5,8,6,8,3,7,8])},
-      {id:"preset-he-jin",name:"贺今",department:"科研部",role:"设备师",location:"workshop",workTemplate:"engineering",gender:"男",age:"37",species:"人类",identity:"稳定者",hairColor:"深棕色",eyeColor:"橄榄色",hairstyle:"寸头",appearance:"手臂有几处浅色烫痕，工装口袋收拾得整齐。",personality:"沉稳实在，遇到故障会先解释风险。",style:"优先确保设备安全，再安排测试和维护。",statValues:rolledStats([6,4,7,8,8,6,6,7,5,4,8])},
-      {id:"preset-qin-yao",name:"秦遥",department:"医务区",role:"医疗专员",location:"clinic",gender:"女",age:"32",species:"人类",identity:"跨越者",hairColor:"栗色",eyeColor:"浅褐色",hairstyle:"齐耳短发",appearance:"白大褂口袋里放着写满提醒的卡片。",personality:"温和但有原则，尤其重视患者意愿。",style:"接诊前先核对禁忌、过敏和可接触范围。",ability:"能短暂降低自身疼痛感但不能治疗伤势；过度使用会削弱身体发出的危险提醒。",dream:"她的异梦是一间漂浮在黑水上的诊室，墙上每扇钟表都指向不同的清晨。",lost:"一只没有刻度的白色药瓶，瓶身总映出她尚未完成的记录。",statValues:rolledStats([4,5,8,6,7,7,8,9,3,8,8])},
-      {id:"preset-liang-yihe",name:"梁一禾",department:"医务区",role:"医疗专员",location:"clinic",gender:"女",age:"25",species:"人类",identity:"稳定者",hairColor:"黑色",eyeColor:"深棕色",hairstyle:"长发编成单辫",appearance:"袖口总是干净平整。",personality:"细心沉着，紧张时会把步骤轻声复述一遍。",style:"按流程准备急救物资，并及时补充消耗记录。",statValues:rolledStats([4,5,7,6,6,6,8,8,3,7,8])},
-      {id:"preset-cheng-xian",name:"程弦",department:"收容翼",role:"培员",location:"containmentCare",gender:"男",age:"35",species:"人类",identity:"稳定者",hairColor:"黑色",eyeColor:"暖棕色",hairstyle:"微卷中发",appearance:"衣着柔软宽松，胸前别着住客手绘的徽章。",personality:"耐心亲切，善于观察但不会擅自替人作主。",style:"交接照料前先确认住客当下的意愿和环境需求。",statValues:rolledStats([5,5,8,6,6,7,9,8,2,7,8])},
-      {id:"preset-gu-yan",name:"顾言",department:"收容翼",role:"培员",location:"containmentCare",gender:"女",age:"28",species:"人类",identity:"稳定者",hairColor:"深棕色",eyeColor:"黑褐色",hairstyle:"低盘发",appearance:"随身带一盒彩色标签，做事有条理。",personality:"温柔细致，遇到意外情况仍能保持条理。",style:"把个人照料记录与公共交接事项分开保存。",statValues:rolledStats([4,5,8,6,6,6,9,8,2,8,9])},
-      {id:"preset-peng-cen",name:"彭岑",department:"后勤部",role:"联络员",location:"liaisonOffice",gender:"男",age:"36",species:"人类",identity:"稳定者",hairColor:"黑色",eyeColor:"灰褐色",hairstyle:"整齐侧分短发",appearance:"常穿不显眼的灰色外套。",personality:"圆融敏锐，能在紧张谈话中找到合适的停顿。",style:"对外沟通前确认口径，事后记录待跟进事项。",statValues:rolledStats([5,5,8,6,6,6,9,7,3,7,8])},
-      {id:"preset-ji-yao",name:"季遥",department:"后勤部",role:"联络员",location:"liaisonOffice",gender:"女",age:"30",species:"人类",identity:"稳定者",hairColor:"黑色",eyeColor:"暖褐色",hairstyle:"及肩直发",appearance:"笑起来有浅浅的酒窝。",personality:"亲和、机敏，擅长安抚焦虑的普通人。",style:"优先处理善后联络，并保护当事人的隐私。",statValues:rolledStats([4,6,8,6,5,7,9,8,3,8,8])},
-      {id:"preset-zhou-bai",name:"周柏",department:"后勤部",role:"管理员",location:"logisticsOffice",gender:"男",age:"40",species:"人类",identity:"稳定者",hairColor:"灰黑色",eyeColor:"深棕色",hairstyle:"短发，鬓角微白",appearance:"戴着旧表，桌面上的文件总按颜色分好。",personality:"稳重公允，不爱催人但会记得每个截止时间。",style:"物资出入逐项登记，申请和审批分开核对。",statValues:rolledStats([4,4,7,7,7,7,7,8,3,5,8])},
-      {id:"preset-tang-lu",name:"唐鹭",department:"后勤部",role:"管理员",location:"logisticsOffice",gender:"女",age:"38",species:"人类",identity:"稳定者",hairColor:"深棕色",eyeColor:"榛色",hairstyle:"齐耳短发",appearance:"随身夹着一支蓝色签字笔。",personality:"干练友善，擅长把复杂流程讲得很清楚。",style:"先核对需求，再安排库存与经费审批。",statValues:rolledStats([4,5,7,6,6,6,8,8,3,6,8])},
-      {id:"preset-ye-ke",name:"叶珂",department:"后勤部",role:"文员",location:"logisticsOffice",gender:"女",age:"24",species:"人类",identity:"稳定者",hairColor:"栗色",eyeColor:"棕色",hairstyle:"长发用发夹别住",appearance:"桌边贴着几张手写便签。",personality:"认真开朗，刚入职不久但记性很好。",style:"按清单整理文件，遇到不确定的事项会主动询问。",statValues:rolledStats([3,5,6,5,5,5,8,7,2,7,7])},
-      {id:"preset-bai-yifan",name:"白一帆",department:"后勤部",role:"文员",location:"logisticsOffice",gender:"男",age:"27",species:"人类",identity:"稳定者",hairColor:"黑色",eyeColor:"深棕色",hairstyle:"短卷发",appearance:"戴圆框眼镜，衬衫袖口常挽起一折。",personality:"细致随和，擅长发现表格里的漏项。",style:"先把待办分类，再逐项记录经手人和时间。",statValues:rolledStats([4,5,7,5,6,6,8,8,3,6,8])},
-      {id:"preset-meng-zhixia",name:"孟知夏",department:"后勤部",role:"评估师",location:"consult",gender:"女",age:"41",species:"人类",identity:"跨越者",hairColor:"银灰色",eyeColor:"浅琥珀色",hairstyle:"利落短发",appearance:"讲话时习惯把手边的杯子转半圈。",personality:"敏锐平和，倾听时很少打断别人。",style:"明确评估边界，保留当事人的表达原意。",ability:"能察觉近距离呼吸节律的细微变化，但无法据此判断情绪或想法；持续使用会出现耳鸣。",dream:"她的异梦像一片安静的候车厅，广播总在报出不存在的站名。",lost:"一只不发声的玻璃铃，只有在她忽略自身疲惫时才会出现在桌边。",statValues:rolledStats([4,5,9,5,5,8,9,9,2,9,7])},
-      {id:"preset-qiu-xingxian",name:"邱星弦",department:"后勤部",role:"评估师",location:"consult",gender:"男",age:"33",species:"人类",identity:"稳定者",hairColor:"黑色",eyeColor:"灰蓝色",hairstyle:"耳后长度的直发",appearance:"常穿柔和的浅色针织衫。",personality:"耐心克制，不轻易把沉默解读成拒绝。",style:"先说明流程与选择，再记录需要后续跟进的部分。",statValues:rolledStats([4,5,8,5,5,7,8,9,2,8,8])},
-      {id:"preset-zhu-ning",name:"祝宁",department:"科研部",role:"助理",location:"bioLab",gender:"女",age:"23",species:"人类",identity:"稳定者",hairColor:"乌黑色",eyeColor:"金棕色",hairstyle:"高马尾",appearance:"胸牌背面写着实验室分机号。",personality:"好奇认真，乐于向不同领域的前辈请教。",style:"交接前核实样本标记和对应的个体档案。",statValues:rolledStats([3,5,8,5,5,6,8,7,2,7,8])},
-      {id:"preset-song-xingzhou",name:"宋行舟",department:"科研部",role:"助理",location:"bioLab",gender:"男",age:"26",species:"人类",identity:"稳定者",hairColor:"棕色",eyeColor:"深绿色",hairstyle:"自然短发",appearance:"常带着一本边角卷起的实验记录册。",personality:"谨慎专注，犯错后会主动复盘。",style:"按实验室流程登记，不把推测写成结论。",statValues:rolledStats([4,5,8,6,6,7,7,8,3,6,8])},
-      {id:"preset-qiao-xin",name:"乔昕",department:"行动部",role:"外勤成员",team:"第一机动小队",location:"lounge",gender:"女",age:"24",species:"人类",identity:"跨越者",hairColor:"赤棕色",eyeColor:"琥珀色",hairstyle:"利落高马尾",appearance:"笑起来有明显的虎牙，训练时常扎紧袖口。",personality:"爽朗好胜，愿意带新人熟悉路线。",style:"出发前会把集合点和撤离路线再说一遍。",ability:"能让视线内一段短路线的阴影边缘清晰显现，不能制造遮蔽物；过度使用会出现残像。",dream:"她的异梦是一条被红叶覆盖的山路，路标会悄悄转向身后。",lost:"一截红色路标绳，总想把她引回最初的出发点。",statValues:rolledStats([7,8,8,7,7,8,6,7,8,6,7])},
-      {id:"preset-ye-chen",name:"叶沉",department:"行动部",role:"外勤成员",team:"第二机动小队",location:"lounge",gender:"男",age:"29",species:"人类",identity:"跨越者",hairColor:"黑色",eyeColor:"浅灰色",hairstyle:"短寸发",appearance:"身形精瘦，习惯把手套夹在腰侧。",personality:"沉着寡言，观察细致，遇事不轻易抢话。",style:"先确认周围动静，再用简短口令同步队友。",ability:"能短暂减弱自身脚步与落地声，不能隐藏影像或呼吸声；连续使用会令小腿麻木。",dream:"他的异梦是一片铺满碎石的空旷车站，远处列车始终没有靠近。",lost:"一枚没有指针的站台钟，执着地等待一班不存在的列车。",statValues:rolledStats([8,7,7,8,8,8,5,6,8,5,7])},
-      {id:"preset-zhu-zheng",name:"祝峥",department:"行动部",role:"外勤成员",team:"第二机动小队",location:"lounge",gender:"男",age:"35",species:"人类",identity:"跨越者",hairColor:"深灰色",eyeColor:"深褐色",hairstyle:"短发向后梳",appearance:"左眉有一道浅疤，常穿磨旧的训练外套。",personality:"稳重有耐性，习惯先照顾队伍里的新人。",style:"把风险边界讲清楚后才带队推进。",ability:"能让前臂短暂承受更强的外力冲击，不会消除伤害；使用后关节会僵硬一段时间。",dream:"他的异梦是一座反复搭建又倒塌的石桥，桥下没有水声。",lost:"一块缺角的石砖，总想被放回一座尚未建好的桥上。",statValues:rolledStats([9,6,7,9,8,7,6,7,9,4,8])},
-      {id:"preset-ji-chen",name:"纪沉",department:"行动部",role:"外勤成员",team:"第二机动小队",location:"lounge",gender:"女",age:"27",species:"人类",identity:"跨越者",hairColor:"蓝黑色",eyeColor:"灰绿色",hairstyle:"耳下短发",appearance:"动作轻快，腰侧挂着备用通讯器。",personality:"机敏外向，压力越大越愿意主动确认信息。",style:"善于把复杂情况拆成简短、明确的口令。",ability:"能感知近处气流方向的突然变化，不能由此确定危险来源；过度使用会眩晕。",dream:"她的异梦是一片风向相反的高楼屋顶，所有旗帜都指向地面。",lost:"一面不会停止转动的小风旗，总指向她刚刚离开的方向。",statValues:rolledStats([6,9,9,7,6,8,7,8,7,8,7])},
-      {id:"preset-jiang-yue",name:"蒋越",department:"行动部",role:"外勤成员",team:"第二机动小队",location:"lounge",gender:"男",age:"26",species:"人类",identity:"跨越者",hairColor:"深棕色",eyeColor:"金棕色",hairstyle:"自然短卷发",appearance:"肩膀宽厚，常把护腕收在背包侧袋。",personality:"直率随和，喜欢用玩笑缓解紧张。",style:"近距离行动时会反复确认队友是否跟上。",ability:"能把自己承受的小幅冲击分散到四肢，无法转移或抵消重击；使用后会有短暂关节酸痛。",dream:"他的异梦是一间四面都是门的更衣室，每扇门后都传来自己的脚步声。",lost:"一只左右不成对的旧护腕，总想被戴到错误的那只手上。",statValues:rolledStats([8,7,7,8,8,7,7,6,8,5,6])},
-      {id:"preset-shen-yanchuan",name:"沈砚川",department:"行动部",role:"外勤成员",team:"第三机动小队",location:"lounge",gender:"男",age:"32",species:"人类",identity:"跨越者",hairColor:"黑色",eyeColor:"浅褐色",hairstyle:"稍长侧分发",appearance:"眉眼安静，随身带着一副备用护目镜。",personality:"克制认真，擅长在行动后整理现场细节。",style:"移动前先确认队伍方位与彼此间距。",ability:"能短暂感知自己与熟悉队友的大致方向，不能得知距离或对方状态；过度使用会失去平衡感。",dream:"他的异梦是一座没有楼梯的高塔，每层窗户都映着不同的夜空。",lost:"一枚指向下方的旧罗盘，反复提醒他还有一层没有抵达。",statValues:rolledStats([7,8,9,7,6,9,6,7,8,7,6])},
-      {id:"preset-xu-ye",name:"徐野",department:"行动部",role:"外勤成员",team:"第三机动小队",location:"lounge",gender:"男",age:"25",species:"人类",identity:"跨越者",hairColor:"黑褐色",eyeColor:"深绿色",hairstyle:"短发带自然翘发",appearance:"笑容爽朗，习惯把护具按使用顺序挂好。",personality:"热情好动，行动积极但愿意接受提醒。",style:"接到任务后会先复述目标和禁入区域。",ability:"能让手中一件小型物品短暂保持原有运动方向，无法改变速度或轨迹；使用后手腕会发酸。",dream:"他的异梦是一处不断倾斜的旷野，远方的树始终保持垂直。",lost:"一颗滚动方向与坡度相反的黑色弹珠，总在他脚边停下。",statValues:rolledStats([8,9,7,8,8,7,6,6,9,4,6])},
-      {id:"preset-lu-xinghe",name:"陆星禾",department:"行动部",role:"外勤成员",team:"第三机动小队",location:"lounge",gender:"女",age:"22",species:"人类",identity:"跨越者",hairColor:"栗黑色",eyeColor:"灰蓝色",hairstyle:"齐肩层次短发",appearance:"动作利落，外套内侧缝着姓名与紧急联系人。",personality:"冷静敏锐，对声音和距离变化很敏感。",style:"常在队友开口前留意周围环境是否改变。",ability:"能听见近距离空间回声的细微差别，不能隔墙听清说话内容；长时间使用会耳鸣。",dream:"她的异梦是一间空荡的音乐厅，座位上的影子比观众先鼓掌。",lost:"一枚磨花的音符胸针，总在无人演奏时发出极轻的回声。",statValues:rolledStats([6,8,9,6,6,8,8,8,6,8,8])},
-      {id:"preset-guan-ning",name:"关宁",department:"行动部",role:"外勤成员",team:"第三机动小队",location:"lounge",gender:"女",age:"31",species:"人类",identity:"跨越者",hairColor:"深栗色",eyeColor:"琥珀色",hairstyle:"高束马尾",appearance:"气质沉着，背包上挂着一枚褪色的训练徽章。",personality:"果断负责，习惯主动承担交接与收尾。",style:"离开现场前逐项确认人员、装备和未完事项。",ability:"能让一件贴身携带的小物维持稳定方位，无法定位其他物体；过度使用会短暂分不清自身朝向。",dream:"她的异梦是一片没有太阳的麦田，所有田埂都汇向同一扇门。",lost:"一枚没有刻度的铜质方向牌，总是把她引向已经完成的任务。",statValues:rolledStats([6,7,9,7,6,9,8,7,6,8,9])},
-      {id:"preset-jian-yuheng",name:"简予衡",department:"行动部",role:"指派员",location:"actionHall",gender:"男",age:"42",species:"人类",identity:"跨越者",hairColor:"黑色",eyeColor:"深灰色",hairstyle:"短发向右侧梳理",appearance:"鬓角有几缕白发，桌上总摊着手写巡逻图。",personality:"沉稳克制，愿意听完现场人员的不同判断。",style:"下达指令时会把已知事实、推测和待确认项分开说明。",ability:"能清晰记住自己亲自走过的路线转折，不能感知他人位置；连续记忆多条路线会使他短暂混淆方向。",dream:"他的异梦是一座不断改变出口编号的旧车站，站台广播只报出已经停运的线路。",lost:"一张被反复折叠的路线图，总会多出一条没有走过的岔路。",statValues:rolledStats([5,5,9,6,6,8,8,9,5,6,9])},
-      {id:"preset-wen-xuelan",name:"温雪岚",department:"行动部",role:"指派员",location:"lounge",gender:"女",age:"38",species:"人类",identity:"跨越者",hairColor:"乌黑色",eyeColor:"浅棕色",hairstyle:"齐颈直发，发尾内扣",appearance:"常穿深色衬衫，讲话前会先确认通讯频道。",personality:"耐心敏锐，能在紧张气氛里保持清楚判断。",style:"优先确认队员状态和支援需求，再调整任务顺序。",ability:"能短暂分辨熟悉声音的方向与远近变化，不能隔绝杂音或识别说话内容；过度使用会耳鸣。",dream:"她的异梦是一片被雾遮住的指挥台，所有通讯灯都亮着却听不见回音。",lost:"一只没有刻度的耳机旋钮，总想把嘈杂声调到不存在的位置。",statValues:rolledStats([4,5,9,6,5,8,9,8,4,8,8])},
-      {id:"preset-lu-jinghang",name:"陆景航",department:"行动部",role:"基地武装",location:"frontDesk",gender:"男",age:"29",species:"人类",identity:"跨越者",hairColor:"黑褐色",eyeColor:"深棕色",hairstyle:"短平头",appearance:"肩背挺直，制服上别着训练场教官的旧徽章。",personality:"认真可靠，面对新人时比训练场上看起来温和。",style:"巡查时先确认人员安全，再处理门禁与器材问题。",ability:"能让手掌接触的门闩短暂保持原有状态，不能锁住已损坏的门；持续使用会使手指麻木。",dream:"他的异梦是一间长长的门厅，每扇门后都有熟悉的训练口令。",lost:"一枚磨损的门牌，总会出现在他刚刚检查过的门上。",statValues:rolledStats([7,6,8,8,8,7,7,8,7,5,8])},
-      {id:"preset-fang-ru",name:"方如",department:"行动部",role:"基地武装",location:"training",gender:"女",age:"34",species:"人类",identity:"稳定者",hairColor:"深棕色",eyeColor:"黑色",hairstyle:"短发贴耳，后颈剃短",appearance:"动作干练，训练记录板上总有清楚的批注。",personality:"直爽公正，不会因为资历不同而放低安全标准。",style:"教学时拆解动作步骤，先让队员学会及时停下。",statValues:rolledStats([7,7,8,8,8,6,7,9,6,5,9])},
-      {id:"preset-shen-jichuan",name:"沈霁川",department:"行动部",role:"个体作业员",location:"lounge",gender:"男",age:"39",species:"人类",identity:"跨越者",hairColor:"灰黑色",eyeColor:"浅灰色",hairstyle:"稍长碎发向后束起",appearance:"神情倦怠但身形结实，休息时也会检查装备扣带。",personality:"独立沉静，不喜欢被当成随叫随到的万能支援。",style:"只接受明确的高风险任务，并要求事先说明撤离条件。",ability:"能短暂保持自身平衡，不受小范围重力倾斜影响；不能飞行或带动他人，使用后会明显眩晕。",dream:"他的异梦是一座倾斜的高塔，所有房间都朝向同一片没有星星的天空。",lost:"一枚不断偏向塔顶的陀螺，总在他决定返程时重新转动。",statValues:rolledStats([9,8,9,9,9,9,6,7,9,4,7])}
+    const presetRosterSlots = [
+      {id:"preset-coworker-01",department:"行动部",role:"外勤成员",team:"第一机动小队",location:"lounge"},
+      {id:"preset-coworker-02",department:"行动部",role:"外勤成员",team:"第一机动小队",location:"lounge"},
+      {id:"preset-coworker-03",department:"情报部",role:"情报员",location:"info"},
+      {id:"preset-coworker-04",department:"情报部",role:"情报员",location:"info"},
+      {id:"preset-coworker-05",department:"情报部",role:"线上成员",location:"monitoring"},
+      {id:"preset-coworker-06",department:"情报部",role:"线上成员",location:"monitoring"},
+      {id:"preset-coworker-07",department:"科研部",role:"设备师",location:"workshop",workTemplate:"precision"},
+      {id:"preset-coworker-08",department:"科研部",role:"设备师",location:"workshop",workTemplate:"engineering"},
+      {id:"preset-coworker-09",department:"医务区",role:"医疗专员",location:"clinic"},
+      {id:"preset-coworker-10",department:"医务区",role:"医疗专员",location:"clinic"},
+      {id:"preset-coworker-11",department:"收容翼",role:"培员",location:"containmentCare"},
+      {id:"preset-coworker-12",department:"收容翼",role:"培员",location:"containmentCare"},
+      {id:"preset-coworker-13",department:"后勤部",role:"联络员",location:"liaisonOffice"},
+      {id:"preset-coworker-14",department:"后勤部",role:"联络员",location:"liaisonOffice"},
+      {id:"preset-coworker-15",department:"后勤部",role:"管理员",location:"logisticsOffice"},
+      {id:"preset-coworker-16",department:"后勤部",role:"管理员",location:"logisticsOffice"},
+      {id:"preset-coworker-17",department:"后勤部",role:"文员",location:"logisticsOffice"},
+      {id:"preset-coworker-18",department:"后勤部",role:"文员",location:"logisticsOffice"},
+      {id:"preset-coworker-19",department:"后勤部",role:"评估师",location:"consult"},
+      {id:"preset-coworker-20",department:"后勤部",role:"评估师",location:"consult"},
+      {id:"preset-coworker-21",department:"科研部",role:"助理",location:"bioLab"},
+      {id:"preset-coworker-22",department:"科研部",role:"助理",location:"bioLab"},
+      {id:"preset-coworker-23",department:"行动部",role:"外勤成员",team:"第一机动小队",location:"lounge"},
+      {id:"preset-coworker-24",department:"行动部",role:"外勤成员",team:"第二机动小队",location:"lounge"},
+      {id:"preset-coworker-25",department:"行动部",role:"外勤成员",team:"第二机动小队",location:"lounge"},
+      {id:"preset-coworker-26",department:"行动部",role:"外勤成员",team:"第二机动小队",location:"lounge"},
+      {id:"preset-coworker-27",department:"行动部",role:"外勤成员",team:"第二机动小队",location:"lounge"},
+      {id:"preset-coworker-28",department:"行动部",role:"外勤成员",team:"第三机动小队",location:"lounge"},
+      {id:"preset-coworker-29",department:"行动部",role:"外勤成员",team:"第三机动小队",location:"lounge"},
+      {id:"preset-coworker-30",department:"行动部",role:"外勤成员",team:"第三机动小队",location:"lounge"},
+      {id:"preset-coworker-31",department:"行动部",role:"外勤成员",team:"第三机动小队",location:"lounge"},
+      {id:"preset-coworker-32",department:"行动部",role:"指派员",location:"actionHall"},
+      {id:"preset-coworker-33",department:"行动部",role:"指派员",location:"lounge"},
+      {id:"preset-coworker-34",department:"行动部",role:"基地武装",location:"frontDesk"},
+      {id:"preset-coworker-35",department:"行动部",role:"基地武装",location:"training"},
+      {id:"preset-coworker-36",department:"行动部",role:"个体作业员",location:"lounge"}
     ];
-    const presetCharacterDetails = {
-      "preset-tang-zhiyao":{appearance:"身形匀称结实，常穿便于跑动的深色行动服。",history:"一次夜巡中，她先带新人撤到约定点，再回头核对桥下反常的回声。此后每次出发前，她都会确认队友、出口和集合位置。"},
-      "preset-zhou-zheng":{appearance:"常穿耐磨的训练外套和实用工装，整体利落耐用。",history:"一次装备回收时，卡住的护具让撤离比计划多花了几分钟。他之后把装备清点和备用工具列成两份清单，交接时逐项确认。"},
-      "preset-xu-cheng":{appearance:"身材纤细，常穿低调的衬衫与长裤，衣着没有醒目的装饰。",history:"刚入情报部时，她曾把转述当作现场目击写进简报，幸好出勤前复核发现矛盾。从那以后，她会为每条线索注明来源和确认程度。"},
-      "preset-wen-he":{appearance:"体型偏瘦，常穿剪裁简单的针织衫和旧外套。",history:"协助比对一批旧案时，他发现同一条传闻在几次转交后多出了细节。此后他坚持保留原始表述，不把整理后的摘要当成原话。"},
-      "preset-lin-qiao":{appearance:"身形清瘦，习惯选择宽松舒适、便于长时间值守的衣物。",history:"一次监控平台连续重复报警，排查后发现只是同一条线索被多路转发。他后来整理了去重步骤，值班时先归并重复信息再安排核查。"},
-      "preset-luo-qing":{appearance:"身材中等，偏好轻便的深色上衣和舒适长裤。",history:"一次交班时，她注意到异常报告与现实波动仪器的记录时间吻合，提醒同伴保留这条关联。后来她做了对照模板，方便线上成员快速交叉核验。"},
-      "preset-su-yan":{appearance:"体型纤细，常穿便于活动的实验室工装，总是把袖口收得很整齐。",history:"一次例行校准中，她发现新旧读数存在偏差，虽然设备仍可运行，还是暂停了后续测试并追查编号。此后她坚持先核对状态，再安排使用。"},
-      "preset-he-jin":{appearance:"身形结实，习惯穿耐磨工作服和防护鞋。",history:"一次模拟测试里，他发现防护外壳有一道细小裂纹，主动叫停演练并说明风险。此后他宁可重新排期，也不让安全检查为赶进度让步。"},
-      "preset-qin-yao":{appearance:"身材匀称，衣着干净利落，常选择便于行动的素色衣物。",history:"一次夜班急救中，她发现患者的过敏信息没有及时更新，先确认状况再补齐交接记录。此后她在接诊前都会核对禁忌、过敏和本人意愿。"},
-      "preset-liang-yihe":{appearance:"体型偏瘦，常穿整洁的工作服，衣着颜色柔和。",history:"刚开始值班时，她在盘点中发现急救包记录和实物数量不一致，及时补齐了台账。从那以后，她会在交班前逐项确认消耗品。"},
-      "preset-cheng-xian":{appearance:"身形匀称，偏爱柔软面料和平底鞋，整体穿着舒适亲和。",history:"一位住客曾因临时更换照料人员而沉默了很久，她没有追问，而是先确认对方愿意接受什么安排。之后她把照料偏好和允许范围写进交接。"},
-      "preset-gu-yan":{appearance:"身材中等，衣着简洁利落，常选便于工作的口袋款上衣。",history:"协助住客适应新房间时，她发现调整光线和摆设比反复劝说更有效。此后她会把生活习惯与环境需求分开记录，交给下一班跟进。"},
-      "preset-peng-cen":{appearance:"身形修长，穿着讲究合身，常选不显眼的通勤款式。",history:"早期一次联络因双方使用的情况说明不一致，善后进度被迫暂停。此后他在对外联系前先核对口径、负责人和可公开的信息。"},
-      "preset-ji-yao":{appearance:"体型小巧，常穿浅色针织衫与便于行动的长裤。",history:"一次善后中，她遇到一位受惊的目击者，没有急着追问细节，而是先确认对方安全并联系其家人。这让她更重视当事人的选择与隐私。"},
-      "preset-zhou-bai":{appearance:"中等身材，常穿旧款衬衫和耐穿的深色长裤。",history:"一次紧急调拨结束后，他发现库存数字没有及时回写，便逐笔追溯经手记录。此后他把申请、出库和归还分开核对，避免账目混在一起。"},
-      "preset-tang-lu":{appearance:"身形利落，常穿剪裁简单的工作衬衫和舒适长裤。",history:"她曾接手一批手续繁杂的采购申请，把流程拆成清楚的小步骤，帮助现场部门按时拿到所需物资。之后新同事常用她整理的清单熟悉流程。"},
-      "preset-ye-ke":{appearance:"身材娇小，偏好轻便明快的衬衫和舒适鞋子。",history:"入职初期，她把一份旧版表格归档错了，发现后主动核对并补上版本标记。从那以后，她整理文件时总会确认日期和经手人。"},
-      "preset-bai-yifan":{appearance:"身材微胖，整体穿着宽松舒适，偏好深色长裤。",history:"复核申领表时，他发现物资数量和计量单位对不上，追查后及时拦下了错误发放。此后他会把单位、数量和签字逐项对齐。"},
-      "preset-meng-zhixia":{appearance:"体型高挑偏瘦，衣着多为柔和色调的衬衫和长裤。",history:"第一次旁听心理评估时，她注意到当事人对一个问题明显不适，及时建议暂停并换成开放式提问。此后她总会先说明评估边界和选择。"},
-      "preset-qiu-xingxian":{appearance:"身材匀称，衣着线条简洁，偏好舒适长裙或长裤。",history:"她曾陪一名同事完成长期心理复核，没有急于要求对方给出答案。对方后来主动补充了关键背景，她因此记住沉默也可能只是思考。"},
-      "preset-zhu-ning":{appearance:"身形轻巧，常穿干净的实验服，胸牌和笔记本收纳得很整齐。",history:"助理阶段，她曾因样本标签格式不清多花半天追踪记录，之后主动制作了双人核对卡。现在她在交接前总会确认样本与档案一一对应。"},
-      "preset-song-xingzhou":{appearance:"身材普通，习惯穿便于行动的实验服，袖口偶尔沾着笔迹。",history:"一次实验记录里，他把推测写得过于肯定，导师要求重做标注与复核。此后他把观察、解释和结论分开记录，不让猜测看起来像结果。"},
-      "preset-qiao-xin":{appearance:"身形结实，常穿轻便训练服，袖口和鞋带总收得很紧。",history:"刚进队时，她在一次训练里跑得太快，把新搭档落在转角。复盘之后，她调整了行动节奏和口令，也开始带新人熟悉路线。"},
-      "preset-ye-chen":{appearance:"衣着极简，以深色贴身训练服为主。",history:"一次演练中通讯器失灵，他按预案保持安静并撤到约定点，没有擅自改变路线。之后他总会准备备用通讯方式，并提前和队友约定短口令。"},
-      "preset-zhu-zheng":{appearance:"体格宽厚，衣着偏实用，常搭配耐磨长裤和结实的训练鞋。",history:"一次接应中，新队员因现场变化一时慌乱，他反复确认撤离线并把人带回安全点。之后他带队前都会先讲清风险边界和停下的条件。"},
-      "preset-ji-chen":{appearance:"身形轻盈，偏好方便活动的短外套与工装裤。",history:"一次行动里多条信息同时涌入，她把复杂情况压缩成几句明确口令，让队伍迅速对齐。此后她常在复盘时思考怎样让交接更简洁。"},
-      "preset-jiang-yue":{appearance:"身形高大结实，偏好耐磨训练服和轻便运动鞋。",history:"一次协同训练中，他发现后排队员没跟上，没有贸然推进，而是停下重新确认人数。从那以后，他总把队伍是否完整放在推进速度之前。"},
-      "preset-shen-yanchuan":{appearance:"身材高挑，常穿深色轻装，随身护目镜是少有的显眼配件。",history:"一次行动收尾时，他发现现场一处细节和前线口述不符，追查后补全了报告。此后他习惯在返队后复盘现场、路线和信息来源。"},
-      "preset-xu-ye":{appearance:"体型结实而灵活，训练服保持轻便，护具按顺序固定。",history:"入队初期，他曾太快靠近标记区域，被教官叫停并要求复述禁入范围。此后每次出发前，他都会先复述目标和行动边界。"},
-      "preset-lu-xinghe":{appearance:"身材纤细，整体线条利落，衣物剪裁贴身但不妨碍活动。",history:"一次巡逻中，她注意到回声变化后暂停前进，复核发现原路线不宜继续。此后她更愿意把细微变化也记录下来交给队友判断。"},
-      "preset-guan-ning":{appearance:"体型匀称，常穿剪裁简单的深色行动服和耐磨长裤。",history:"一次返程清点时，她发现少了一件回收标记，便带队折返完成核对。此后离开现场前，她都会逐项确认人员、装备和未完事项。"},
-      "preset-jian-yuheng":{appearance:"身形高瘦，常穿衬衫配薄外套，袖口卷起方便在桌面标注路线。",history:"早年一次调度把未确认线索写进计划，队伍因此多绕了一段路。他后来把事实、推测和待核实事项分栏，作为行动简报的固定格式。"},
-      "preset-wen-xuelan":{appearance:"身材修长，整体线条简洁，常搭配利落长裤。",history:"一次夜班临时调派前，她先确认队员状态和支援需求，避免让刚返队的人再次出发。这成了她安排任务时始终坚持的步骤。"},
-      "preset-lu-jinghang":{appearance:"体型健壮，制服合身，常穿耐磨的训练鞋。",history:"在训练场，他曾及时中止一场失衡的对抗练习，避免新人硬撑受伤。此后他教学时会把如何停下和求助放在动作之前。"},
-      "preset-fang-ru":{appearance:"身材匀称结实，衣着以便于示范动作的训练服为主。",history:"一位新人不敢在训练中报错动作，她改用分步演示，慢慢让对方敢主动叫停。此后她坚持不拿资历替代安全标准。"},
-      "preset-shen-jichuan":{appearance:"肩背结实，常穿深色作业服，装备扣带都收得贴身。",history:"一次高风险支援中，他没有在条件不明时贸然进入，而是先确认撤离方案再出发。这段经历让他更坚持任务边界和独立判断。"}
-    };
-    const presetLegacyFields=Object.fromEntries(presetPersonnel.map(person=>[person.id,{style:person.style||"",lost:person.lost||""}]));
-    const presetV4LostFields={
-      "preset-tang-zhiyao":"一只铜色、钉状的细长多足生物，沿桥缝钻行，反复把她引回最初的桥面。",
-      "preset-zhou-zheng":"一只表盘嵌在背部的扁壳虫，指针逆行，贴地倒退，总挡在他要离开的方向。",
-      "preset-xu-cheng":"一团由湿纸纤维组成的无眼多足生物，会沿档案页爬行并吞掉来源标记，只留下来处不明的叙述。",
-      "preset-su-yan":"一只螺帽形甲壳的微小多足生物，内圈生着细齿，总沿设备缝隙钻向被拆开的机器。",
-      "preset-qin-yao":"一只白色瓶状软体生物，颈口生出细小触须，半透明腹部映出未完成的记录，常潜伏在药柜边。",
-      "preset-meng-zhixia":"一只透明铃形的水母状生物，体内没有钟舌却会无声收缩；她疲惫时，它便漂到桌边贴近她的手。",
-      "preset-qiao-xin":"一条由红色路线结节组成的细长蛇形生物，沿地面游走，反复把她引回最初的出发点。",
-      "preset-ye-chen":"一只站台钟形的甲壳生物，表盘无指针，足部像短轨，始终在列车未到的站台上向后爬行。",
-      "preset-zhu-zheng":"一只背负缺角石砖的四足生物，趴在未完的桥面上，试图把自己嵌回空缺处。",
-      "preset-ji-chen":"一只风旗状的薄翼生物，翅面不断翻转，振翅时气流逆向，永远朝向她刚离开的方向。",
-      "preset-jiang-yue":"一只左右不对称的腕套状甲壳生物，前肢一长一短，反复试图把自己的身体套进错误方向。",
-      "preset-shen-yanchuan":"一只罗盘背甲的扁平多足生物，腹侧长出朝下弯曲的须足，持续向塔底爬行，始终朝向尚未抵达的楼层。",
-      "preset-xu-ye":"一只黑色弹珠样的眼球形生物，能逆坡滚动并生出细小短足，每次停下都停在他脚边。",
-      "preset-lu-xinghe":"一只磨花音符状的扁壳生物，背上生有细小听孔，无人演奏时也会发出迟到的回声。",
-      "preset-guan-ning":"一只铜牌形甲壳的蜷曲生物，外壳没有刻度，爬行时总把头转向已经完成的任务。",
-      "preset-jian-yuheng":"一只薄纸翅、布满路线纹路的昆虫，身体每次折叠都会从翅缘长出新的岔肢，沿不存在的路线前进。",
-      "preset-wen-xuelan":"一只旋钮状的黑色寄生生物，贴近耳边便长出细线状触须，把周围声音扭成一片无意义的噪声。",
-      "preset-lu-jinghang":"一只门牌状的扁平爬行生物，背部带着磨损纹路，沿门框移动并停在他刚检查过的门上。",
-      "preset-shen-jichuan":"一只陀螺形的多足生物，外壳不断倾斜却始终绕自身旋转，总在他决定返程时朝塔顶爬行。"
-    };
-    const presetCharacterProfiles={
-      "preset-tang-zhiyao":{height:166,style:"做事果断但不冒进，重视团队节奏；遇到不确定的情况，会先确认队友状态和撤离条件再推进。",history:"唐知遥出生在沿江小城的教师家庭，父母温和忙碌，她的童年大多在邻里和同学间度过。大学时一次暴雨夜，桥区出现了不断回到原点的通道，她为了寻找走散的同学反复穿行并经历跨越；管控局确认她的异梦后提供安置与训练，她选择加入行动部。她至今很珍惜普通生活里的亲近关系，也把队伍完整和撤离路线看得很重。",lost:"一只四足兽形生物，脊背长出桥拱般的弧形骨刺；它总从桥面下方绕行，把她引回同一段桥路。"},
-      "preset-zhou-zheng":{height:181,style:"稳健耐心，重视实际准备和团队安全；不追求表面速度，确认风险可控后才继续行动。",history:"周铮出身机械维修工家庭，父亲经营小修理铺，他小时候常在工具箱旁帮忙，成年后做过厂区设备搬运和安全检查。一次地下通道事故中，他为救被困同伴失去意识，在反复延伸的通道里经历跨越；管控局救助并评估后邀请他接受行动训练。加入外勤队后，他一直把可靠准备和照顾新人当作职责的一部分。",lost:"一只犬科异形，后肢关节反向弯曲，落足时会把冲击回声传到更远处；它总在通道尽头转身，逼他继续追赶。"},
-      "preset-xu-cheng":{height:163,style:"分析谨慎，习惯区分事实、推测和转述；表达清楚，不轻易下结论，重视每条信息的来源与上下文。",history:"许澄在普通职员家庭长大，大学主修档案管理，毕业前曾到一间旧档案馆实习。一次停电后，她在封闭库区里遇见反复改写的记录，并在连续几夜的梦境中完成跨越；管控局确认她的异梦与能力后，将她招入情报部。她从整理档案开始做起，逐渐成为擅长核实来源的情报员。",lost:"一只无眼的虫形生物，口器分成许多细小齿列；它沿档案室墙面爬行，吞去叙述之间的连接，让来源在记忆中断开。"},
-      "preset-wen-he":{height:175,style:"温和善于沟通，重视信息原貌；习惯比较不同说法，不急着替当事人下判断。",history:"闻鹤成长于经营旧书店的家庭，父母让他从小帮忙整理书目，也因此熟悉街坊的名字和来往。大学读社会学后，他做过社区访谈与地方档案整理，长期练习倾听并保留原始表述。情报部在一次跨区资料协作中注意到他的细致，邀请他转入基地工作；他至今仍喜欢在休息日逛旧书店。"},
-      "preset-lin-qiao":{height:177,style:"专注内敛，擅长从大量重复信息中找出异常；先整理信号，再把值得人工核实的部分交给对应人员。",history:"林桥出身普通双职工家庭，学生时期就喜欢计算机和夜间公共交通。毕业后他在交通监控外包团队做数据巡查，曾协助定位多路重复的异常上报，也发现过被忽略的现实波动记录。管控局邀请他加入情报部线上成员组，他逐步熟悉交通网络、监测仪器和内部系统的轮班工作。"},
-      "preset-luo-qing":{height:169,style:"清楚直接但不武断，重视多源验证；说明判断时会同时给出证据、依据和仍未确认的部分。",history:"罗晴在沿海城市长大，父亲做会计、母亲教书，家中规矩清楚而气氛轻松。她学习网络安全，先后做过城市监测平台维护和夜间系统值守；一次工作中，她注意到现实波动仪器与网络线索的异常时间相互吻合。情报部因此邀请她加入线上监控组，她现在仍会把技术判断解释给非技术同事听。"},
-      "preset-su-yan":{height:162,style:"作风严谨，规则执行一丝不苟；设备状态、编号和测试结论都会留下细致、可追溯的记录，不接受含糊交接。",history:"苏砚的父母都从事工程维修，她从小在收音机和测量仪器旁长大，成年后选择精密仪器方向。一次校准读数反复回到不存在的刻度，她连续值守后在实验室睡着，并在梦中经历跨越；管控局确认她的异梦坐标后将她纳入设备科。她把仪器维护当作长期研究，而不是只求尽快修好的临时任务。",lost:"一只低伏的昆虫异形，腹部遍布细小孔洞，长触须贴着地面感受震动；设备声一停，它便循着她的坐标靠近。"},
-      "preset-he-jin":{height:183,style:"务实稳重，优先把风险和边界说清；不会为赶进度跳过安全步骤，遇到不确定的故障先隔离再查证。",history:"贺今出生于工人家庭，父亲做机械维修，母亲在餐饮业工作；他成年后学习机械工程，并在工厂负责设备维护。一次外包检修中，他发现一台设备存在隐患，主动停机并提交完整的风险说明。管控局随后邀请他负责基地设备和安全测试，他至今相信讲清风险比逞强更重要。"},
-      "preset-qin-yao":{height:167,style:"专业温和，尊重患者意愿和隐私；处理问题按医疗轻重缓急排序，说明风险时简洁明确。",history:"秦遥来自普通医护家庭，从小帮忙照看表弟妹，成年后完成医学训练并在急诊轮班。一次长夜值班后，她在睡梦中进入一间不断延伸的药房并经历跨越；管控局确认异梦坐标后为她提供医疗支持与专业评估。她选择留在医务区继续救治和研究，也始终坚持患者应当参与自己的照护决定。",lost:"一只半透明的水生软体生物，身体随呼吸缓慢开合，细触须在水雾中游动；它贴近时，疼痛和警觉都会变得迟钝。"},
-      "preset-liang-yihe":{height:159,style:"细致有条理，遵循医疗规范又能保持沉着；面对突发情况会把步骤解释清楚，再稳定执行。",history:"梁一禾成长于普通小城家庭，母亲是社区护士，她从小喜欢照顾年幼的弟妹，也坚持为自己选择职业。完成护理专业学习后，她先在社区门诊工作，逐渐积累夜班和急救经验。医务区在一次跨部门支援中认识她并邀请入职，她现在负责体检、医疗物资和常规救治。"},
-      "preset-cheng-xian":{height:178,style:"耐心温和，尊重住客自主性；会根据对方反馈调整照料方式，不把流程凌驾于个体意愿之上。",history:"程弦来自重视倾听的教师家庭，大学学习心理与照护相关课程，毕业后在社区照护机构工作，接触过许多需要适应新环境的人。一次工作转介让他认识管控局的居民照护体系，他接受培训后加入收容翼。如今他更愿意先了解住客的习惯和选择，再安排具体照料。"},
-      "preset-gu-yan":{height:164,style:"细致稳妥，重视连续照护与清楚交接；擅长把零散生活需求整理成可执行、又不越界的安排。",history:"顾言的父母经营小型餐饮店，她小时候常照看弟妹，也很早学会安排日常事务。成年后她学习社会工作，先在康复机构整理个案与生活支持计划，逐渐认识到稳定照护需要尊重每个人不同的习惯。她后来加入收容翼，负责让住客的个人需求能够被下一班完整接续。"},
-      "preset-peng-cen":{height:176,style:"圆融灵活，善于判断沟通边界；对外表达稳妥清楚，对内及时同步未完成事项和后续责任。",history:"彭岑成长于公务员家庭，大学学习公共关系与行政管理，早期在地方项目中负责部门间沟通。一次应急联络中，他发现双方对可公开信息的理解不同，主动暂停传话并重新确认口径，避免了误会扩大。管控局因此邀请他加入后勤部，他擅长在外部协调和内部保密之间保持分寸。"},
-      "preset-ji-yao":{height:161,style:"亲和敏锐，沟通中优先安抚情绪并保护当事人隐私；会根据对方状态控制追问的节奏。",history:"季遥来自小城普通家庭，母亲经营社区服务站，她从小接触到不同处境的来访者。学习社会工作后，她长期参与目击者安置和社区支持，逐渐发现先让人恢复安全感比立刻问清细节更重要。后勤部邀请她负责善后联络，她把这种尊重带进每一次沟通。"},
-      "preset-zhou-bai":{height:179,style:"公平守序，按清楚流程管理资源；对审批、库存和经手责任划分明确，资料缺项时会先暂停而不是猜补。",history:"周柏出身普通仓储家庭，年轻时做过仓库盘点和配送协调，后来学习物流管理。一次跨部门紧急调拨后，他发现多批物资的去向记录不一致，主动追溯经手环节并补齐台账。管控局聘他负责战略物资管理，他重视制度公平，也愿意向新人解释流程缘由。"},
-      "preset-tang-lu":{height:168,style:"干练务实，擅长把复杂流程拆成容易理解的步骤；先确认实际需求，再协调资源、经费与审批顺序。",history:"唐鹭的家人经营小型文具店，她从小帮忙看货和算账，成年后学习财务管理并在企业采购岗位工作多年。她曾帮助一个跨部门项目理清积压的审批和物资需求，现场部门因此能按期继续工作。后勤部邀请她担任管理员，她把复杂手续讲清楚是她最有成就感的部分。"},
-      "preset-ye-ke":{height:156,style:"认真主动，学习意愿强；遇到不确定的文件或流程会先核实，不会为了追求速度擅自补写内容。",history:"叶珂的父母都是普通职员，她大学主修行政管理，毕业后在档案室做过短期文员。她因熟悉数字化归档和版本管理被招入管控局，刚工作不久时曾经整理错一份旧版文件，发现后主动补救并重新标注版本。她现在仍会主动向前辈核实流程，避免类似问题再次发生。"},
-      "preset-bai-yifan":{height:173,style:"耐心细致，善于发现数据和文书之间的矛盾；处理任务按轻重缓急排序，交接时会讲清当前状态。",history:"白一帆成长于普通家庭，父母中有人从事会计，小时候常帮家中整理账单。毕业后他在小企业做财务助理，一次复核采购单时发现数量和计量单位不一致，及时拦下了错误发放。后勤部通过原单位推荐录用他，他把文书工作看成让责任和资源都能查清的基础。"},
-      "preset-meng-zhixia":{height:171,style:"敏锐但克制，重视评估边界和当事人的表达；不把沉默视为拒绝，也不把观察结果过度解释。",history:"孟知夏出生于普通教师家庭，大学主修心理学，曾在危机热线与评估服务中实习。持续照护一位亲人康复后，她在一次睡眠中经历了情绪与梦境交叠的跨越；管控局确认异梦后为她提供支持，她选择加入后勤部评估组。她逐渐形成现在的风格：善于观察，但绝不替当事人决定其感受。",lost:"一只无眼的水母状生物，薄膜下的腔体随着人的呼吸同步起伏；当她忽略自己的疲惫时，它会漂近并贴住她的手腕。"},
-      "preset-qiu-xingxian":{height:180,style:"温和耐心，不急于把短期反应归类；会先解释选项，允许对方保留或拒绝回答。",history:"邱星弦成长于医务工作者家庭，年少时安静，却对人际关系的细节很敏感。完成心理咨询专业训练后，他在医疗机构做长期评估与支持，逐渐理解稳定陪伴比快速给出结论更重要。后勤评估组聘请他参与全员心理档案和日常关怀，他尤其擅长给人留出思考时间。"},
-      "preset-zhu-ning":{height:160,style:"好奇而谨慎，乐于学习但不擅自越权；遵守实验流程，遇到疑点会先找对应负责人核实。",history:"祝宁来自高校职工家庭，父母鼓励她动手做小实验，她大学学习生命科学，毕业后来科研部做助理。刚入职时她负责样本登记和实验记录，逐渐认识设备、工程和生理研究等不同方向。她现在仍跟随各方向的资深同事实习，期待把基础工作做扎实后再承担更多责任。"},
-      "preset-song-xingzhou":{height:174,style:"严谨克制，明确区分观察、假设和结论；出现疏漏时主动复盘，不用推测填补数据空缺。",history:"宋行舟出生在小城教师家庭，大学主修生物工程，毕业后在实验室做过助研。一次实验记录复核时，他发现自己把推测写成了确定结论，主动报告并协助团队重做标注与复核。科研部认可他的诚实和复盘能力，邀请他担任助理；他仍在学习如何让研究记录更准确。"},
-      "preset-qiao-xin":{height:165,style:"主动爽朗，乐于协作和带新人；遇到压力时会加快节奏，但愿意听取队友提醒并及时调整。",history:"乔昕在普通体育教师家庭长大，学生时期喜欢户外活动，大学参加过山地运动社团。一次训练突遇路线异常，她为了带队友撤出反复跑过同一条山路，并在疲惫中发生跨越；管控局找到她后提供评估、安置和行动训练。她选择加入外勤，也把曾经犯过的节奏错误当成带新人的提醒。",lost:"一条赤红色的蛇形生物，鳞片间长出细小复眼；它沿山路爬行，留下的痕迹总把她引回出发点。"},
-      "preset-ye-chen":{height:178,style:"沉静克制，重视观察和低噪沟通；不轻易暴露意图，行动前确认环境，行动后简洁交接。",history:"叶沉出生在普通铁路工人家庭，童年平静，父母常带他去熟悉的旧车站。未成年时一次事故让他亲眼目睹家人遇难，强烈冲击使他在连续梦境中发生跨越，异梦成为永远没有列车抵达的站台；管控局随后安置照料他，成年后他选择加入行动部。漫长的恢复过程让他更珍惜安静和明确的行动边界。",lost:"一只瘦长的无目兽形生物，后肢关节反向弯曲，脚步声总比本体晚半拍；它在空车站追逐他，却始终隔着一段月台距离。"},
-      "preset-zhu-zheng":{height:186,style:"稳重可靠，重视队伍整体状况；带队时讲清风险与退出条件，对新人有耐心但不放松安全标准。",history:"祝峥来自小镇普通工人家庭，年轻时在装修队工作，也长期参加应急志愿服务。一次暴雨中的桥梁救援让他被困在反复坍塌的梦境里，并在那里经历跨越；管控局救助和训练后，他加入行动部。多年的一线经历让他习惯先照顾队友，再考虑自己是否能更快推进。",lost:"一只体型宽厚的四足生物，背部隆起如断裂山脊；它反复堵住桥面缺口，使队伍不得不重新寻找承重路径。"},
-      "preset-ji-chen":{height:170,style:"反应敏捷，表达精炼，擅长把混乱情况转换成清晰指令；同时会主动确认队友是否理解。",history:"纪沉在海边城市长大，家庭氛围外向，学生时期参加广播和田径社团，成年后做过活动现场联络。一次夜间高楼疏散时，她在反复变化的风道里失去意识并经历跨越；管控局在评估后邀请她加入机动队。她擅长把压力转成清楚口令，也逐渐学会留出时间确认队友是否真的听懂。",lost:"一只羽毛逆生的鸟类异形，胸腔能放大周遭最微弱的气流；它逆风盘旋，每次都把她引向刚离开的屋顶。"},
-      "preset-jiang-yue":{height:184,style:"直率随和，擅长缓解紧张但不把玩笑带进关键判断；队伍协作时重视互相确认和整体节奏。",history:"蒋越来自货运司机家庭，童年常跟着父亲在停车场等车，成年后参加业余格斗和体能训练。一次城市道路连环事故中，他为护住同伴承受强烈冲击，在恢复意识后发现自己已经经历跨越；管控局为他提供治疗和行动训练，他选择加入机动队。如今他仍用玩笑缓解紧张，但知道什么时候应该认真听取队友的判断。",lost:"一只前肢长短不一的节肢生物，躯干会在冲击后分节震颤；它贴近队伍时，将每一次碰撞都扩散到周围地面。"},
-      "preset-shen-yanchuan":{height:182,style:"克制细心，倾向先观察再发言；任务结束后善于梳理细节，并复核不同来源的信息。",history:"沈砚川生于山城普通家庭，少年时常爬山，也习惯独自承担责任；成年后做过山地救援志愿者。一次搜救行动中，他在倒塌建筑内被困，意识沉入层层高塔般的异梦并发生跨越；管控局救出后为他提供康复与适应支持，他之后加入外勤队。救援经历让他更关注队伍位置和彼此间距。",lost:"一只多足的爬行生物，腹面长有朝向不同方向的感知须；它在高塔内壁移动，让他无法判断队友与出口的方向。"},
-      "preset-xu-ye":{height:176,style:"热情积极，行动力强；接受明确规则和反馈，遇到陌生情况会先复述目标与边界。",history:"徐野在小城体育家庭长大，年纪轻、行动快，毕业后做过户外赛事安全协助。一次比赛区设备故障导致他短暂失去意识，并在反复倾斜的旷野中经历跨越；管控局将他纳入评估与行动训练，他选择留在行动部。刚入队时他也犯过冒进的错误，现在会把目标和禁入区域复述给队友确认。",lost:"一只长有单眼的甲虫状生物，六足能在倾斜表面逆向攀行；它每次停下，都出现在他前进的路线中央。"},
-      "preset-lu-xinghe":{height:163,style:"安静敏锐，关注环境变化和他人状态；不会因异常细节立即下结论，而会暂停、核对并及时通报。",history:"陆星禾出生于音乐教师家庭，小时候学过乐器，后来转向声音工程与舞台维护。一次演出散场后，她独自在空音乐厅收拾设备，听见不属于现实的回声并发生跨越；管控局协助她适应异能后，她选择加入行动部。她仍喜欢安静听音乐，也把细微声音变化当作值得核实的信息。",lost:"一只翼膜透明的夜行虫类生物，腹部空腔会制造迟到的回声；无人演奏时，音乐厅仍会传出它模仿她脚步的声响。"},
-      "preset-guan-ning":{height:169,style:"果断负责，重视闭环和队伍完整；能主动承担协调工作，结束前会确保人员与后续事项得到妥善交接。",history:"关宁来自普通工薪家庭，大学期间参与志愿救援和户外协会，毕业后做过公共安全培训。一次夜间撤离演练突然与现实路线错位，她在寻找出口时经历跨越；管控局完成评估和训练后将她编入行动部。多年一线经历让她逐渐成为擅长收尾、交接和照顾队友的骨干。",lost:"一只身躯细长的爬行生物，头部始终朝向队伍尚未完成的方向；它沿麦田埂反复绕行，让返程路线一次次闭合。"},
-      "preset-jian-yuheng":{height:180,style:"判断稳健，重视依据和信息边界；指挥时清楚区分已知、推测与待核实事项，并愿意根据前线反馈调整计划。",history:"简予衡在铁路职工家庭长大，大学学习交通调度，成年后长期担任城市运输值班调度员。一次夜班站台路线不断改变，他在协助滞留乘客时经历跨越；管控局招募他后，他凭丰富调度经验成为行动部指派员。那次经历让他更加重视计划的准确性，也让他明白现场反馈必须能够推翻原定方案。",lost:"一只翅脉分叉的昆虫异形，每次振翅都会在周围留下新的岔行痕迹；它在旧车站上空盘旋，令出口路线不断增生。"},
-      "preset-wen-xuelan":{height:172,style:"冷静耐心，统筹时优先考虑成员状态与支援需求；能在时间压力下按轻重缓急安排工作。",history:"温雪岚来自普通教师家庭，小时候擅长倾听和协调，毕业后曾在应急通讯与呼叫中心工作。一次暴雨夜，她连续接听互相矛盾的求援电话后疲惫入睡，在失去回声的指挥台异梦中经历跨越；管控局注意到她的稳定判断后邀请她加入行动部。她如今担任指派员，始终先确认队员状态再安排下一步。",lost:"一群微小的无目寄生虫，成团贴近通讯者耳后，吸走声音并化作互相矛盾的低语；它们会追着她的呼吸移动。"},
-      "preset-lu-jinghang":{height:185,style:"原则明确，重视现场秩序与安全底线；教学时强调动作质量和停下的时机，不以资历区别要求。",history:"陆景航成长于普通工薪家庭，年轻时学习安保管理，做过训练场安全员和封闭设施巡查。一次设施疏散中，他在不断重复的门厅里寻找滞留人员，因强烈精神冲击经历跨越；管控局确认异梦后为他提供救助、评估和适应训练，他之后加入行动部基地武装。后来他成为训练场教官，把自己经历过的迷失感转化为对撤离和停手规则的重视。",lost:"一只身形扁长的六足爬行生物，受惊时会僵直贴地；它总从门厅暗处涌出，阻断训练中的撤离路线。"},
-      "preset-fang-ru":{height:166,style:"爽直公正，教学风格清楚直接；严格执行安全要求，也愿意根据学员状态调整讲解方式。",history:"方如在体育教师家庭长大，大学学习运动训练，毕业后先在社区训练馆任教。一次学员受伤后，她重新设计了课程，把安全边界和主动叫停放在技术动作之前；管控局接触她后邀请她负责基地训练与防护工作。她不是跨越者，却凭专业和公正成为行动部基地武装的重要成员。"},
-      "preset-shen-jichuan":{height:188,style:"独立沉着，只接受目标和支援条件明确的高风险任务；不以逞强代替判断，重视撤离方案和任务边界。",history:"沈霁川出生于普通工人家庭，少年时参加田径和山地训练，成年后成为专业救援队员。一次建筑救援中，他为救被困者承受重伤，昏迷后进入倾斜高塔异梦并经历跨越；管控局完成治疗和评估后邀请他加入行动部。长期一线经验让他只愿参与目标清楚的长线与高危任务，也更加看重完整的撤离计划。",lost:"一只背部始终保持水平的四足异形，身体倾斜时仍朝塔顶攀行；它每次出现，塔内重力就朝相反方向偏移。"}
-    };
-    presetPersonnel.forEach(person=>{
-      const details=presetCharacterDetails[person.id], profile=presetCharacterProfiles[person.id];
-      if (!details || !profile) throw new Error("预设人员人设补充缺失："+person.id);
-      person.history=profile.history;
-      person.style=profile.style;
-      if (profile.lost) person.lost=profile.lost;
-    });
+    const presetNameSurnames=["赵","钱","孙","李","王","张","刘","陈","杨","黄","吴","徐","朱","胡","高","郭","何","马","郑","谢","冯","于","董","袁","杜","曹","魏","田","任","姚","卢","丁","邵","崔","邹","熊"];
+    const presetNameGivenNames=["知衡","景川","清和","安澜","予珩","书言","宇白","新月","亦宁","子越","景明","思远","时安","南乔","秋实","舒文","漫青","祈年","见山","砚秋","春生","云舟","简宁","照野","怀瑾","行简","明序","若海","星野","嘉树","沐川","听岚","令仪","微澜","向晨","望舒"];
+    function generatedPresetNames(count) {
+      const names=new Set();
+      for (let attempt=0;names.size<count && attempt<count*100;attempt++) {
+        const name=pick(presetNameSurnames)+pick(presetNameGivenNames);
+        names.add(name);
+      }
+      if (names.size!==count) throw new Error("预设同事姓名生成失败");
+      return Array.from(names);
+    }
+    function generatePresetPersonnel() {
+      const names=generatedPresetNames(presetRosterSlots.length);
+      return presetRosterSlots.map((slot,index)=>{
+        let profile=null;
+        for (let attempt=0;attempt<100;attempt++) {
+          profile=rollProfile();
+          if (Number.parseInt(profile.age,10)>=18) break;
+        }
+        if (!profile || Number.parseInt(profile.age,10)<18) throw new Error("未能为在职预设同事生成成年档案");
+        const person=Object.assign({},slot,{
+          name:names[index],gender:profile.gender,age:profile.age,species:profile.species,identity:profile.identity,
+          isTransgressor:profile.isTransgressor,appearance:profile.appearance,personality:profile.trait,profile:profile.trait,
+          traits:profile.features,style:profile.style,history:profile.history,ability:profile.ability,dream:profile.dream,
+          lost:profile.lost,dreamEnding:profile.dreamEnding,stats:profile.stats,statValues:parsedStats(profile.stats),preset:true,presetRefined:false
+        });
+        person.speech_profile=defaultSpeechProfile(person);
+        return person;
+      });
+    }
     function personAppearance(person) {
-      const base=String(person.appearance||"").trim(), details=presetCharacterDetails[person.id];
-      const profile=presetCharacterProfiles[person.id], height=person.height||profile&&profile.height;
-      const normalizedBase=base.replace("袖口收得整齐","总是把袖口收得很整齐");
-      const legacyHair=[person.hairColor?person.hairColor+"头发":"",person.hairstyle||""].filter(Boolean).join("，");
-      const legacyEyes=person.eyeColor?person.eyeColor+"眼睛":"";
-      const heightText=height && !normalizedBase.includes("身高"+height+"厘米")?"身高"+height+"厘米":"";
-      const addition=details && !normalizedBase.includes(details.appearance)?details.appearance:"";
-      const parts=[legacyHair,legacyEyes,heightText,normalizedBase,addition].filter(Boolean).map(text=>text.replace(/[。；;，、\s]+$/,""));
-      return parts.length?parts.join("；")+"。":"";
+      return String(person&&person.appearance||"");
     }
     function preparedPresetPerson(person) {
       const prepared=Object.assign({preset:true},person);
@@ -2446,9 +2360,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         })};
       }
       const templates=choices.templates, templateIds=Object.keys(templates);
-      const defaultTemplates={"person:preset-su-yan":"precision","person:preset-he-jin":"engineering"};
       const templateId=templates[person.workTemplate]?person.workTemplate:
-        (defaultTemplates[person.id]||templateIds[rosterHash(person.id+":template")%templateIds.length]);
+        templateIds[rosterHash(person.id+":template")%templateIds.length];
       const duties=templates[templateId].duties, start=seed%duties.length;
       return {tasks:Array.from({length:Math.min(count,duties.length)},(_,index)=>{
         const duty=duties[(start+index)%duties.length];
@@ -2698,7 +2611,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     function freshData(profile) {
       applyCareerProfile(profile);
       return {
-        version:1, profile:Object.assign({},profile), world:"", worldEntries:defaultWorldEntries.map(entry=>Object.assign({},entry)), worldRevision:2, worldReview:[], stage:0, location:careerTemplates[profile.careerId].location, people:presetPersonnel.map(preparedPresetPerson), presetPersonnelVersion:7, staffSpeechProfiles:initialStaffSpeechProfiles(), ideas:[], cases:[], aiImports:[], aiTasks:[], sceneLog:[], work:freshWork(),
+        version:1, profile:Object.assign({},profile), world:"", worldEntries:defaultWorldEntries.map(entry=>Object.assign({},entry)), worldRevision:2, worldReview:[], stage:0, location:careerTemplates[profile.careerId].location, people:generatePresetPersonnel().map(preparedPresetPerson), presetPersonnelVersion:8, presetRefreshRequired:true, staffSpeechProfiles:initialStaffSpeechProfiles(), ideas:[], cases:[], aiImports:[], aiTasks:[], sceneLog:[], work:freshWork(),
         read:{}, entries:[], messages:[
           { id:"m1", thread:"group:duty", from:"值班指派员", channel:"情报部 · 值班群", time:"20:00", text:"夜班交接已开始。先核对监控室转来的线索来源和时间，再决定是否需要联系线人或调阅旧案。" },
           { id:"m2", from:"线上成员", channel:"情报部 · 工作交接", time:"20:05", text:"工位上放着一份待核实记录；原始监控副本仍由监控室保管，未确认部分我已单独标出。" }
@@ -2745,109 +2658,30 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         });
         if (data.sceneLog === undefined) data.sceneLog=[];
         if (data.presetPersonnelVersion===undefined) data.presetPersonnelVersion=0;
-        if (![0,1,2,3,4,5,6,7].includes(data.presetPersonnelVersion)) throw new Error("预设人员版本不受支持");
-        if (data.presetPersonnelVersion<1 && Array.isArray(data.people)) {
-          presetPersonnel.forEach(person=>{
-            const exists=data.people.some(existing=>existing && (existing.id===person.id ||
-              existing.name===person.name && existing.department===person.department && existing.role===person.role));
-            if (!exists) data.people.push(Object.assign({preset:true},person));
-          });
-          data.presetPersonnelVersion=1;
+        if (![0,1,2,3,4,5,6,7,8].includes(data.presetPersonnelVersion)) throw new Error("预设人员版本不受支持");
+        if (data.presetPersonnelVersion<8) {
+          data.presetRefreshRequired=Array.isArray(data.people)&&data.people.some(person=>person&&person.preset===true);
+          data.presetPersonnelVersion=8;
         }
-        if (data.presetPersonnelVersion<2) {
-          presetPersonnel.forEach(person=>{
-            const existing=data.people.find(item=>item && (item.id===person.id ||
-              item.preset===true && item.name===person.name && item.department===person.department && item.role===person.role));
-            if (!existing) {
-              const duplicate=data.people.some(item=>item && (item.id===person.id ||
-                item.name===person.name && item.department===person.department && item.role===person.role));
-              if (!duplicate) data.people.push(Object.assign({preset:true},person));
-              return;
-            }
-            ["team","hairColor","eyeColor","hairstyle"].forEach(field=>{if (existing[field]===undefined) existing[field]=person[field]||"";});
-            if (existing.statValues===undefined && !parsedStats(existing.stats)) existing.statValues=Object.assign({},person.statValues);
-            if ((existing.identity==="稳定者" || !existing.identity) && person.identity==="跨越者") existing.identity="跨越者";
-            if (existing.identity==="跨越者" && person.identity==="跨越者") ["ability","dream","lost"].forEach(field=>{
-              if (!String(existing[field]||"").trim()) existing[field]=person[field]||"";
-            });
-          });
-          data.presetPersonnelVersion=2;
+        if (data.presetRefreshRequired===undefined) {
+          data.presetRefreshRequired=Array.isArray(data.people)&&data.people.some(person=>person&&person.preset===true&&!person.presetRefined);
         }
-        if (data.presetPersonnelVersion<3) {
-          data.people.forEach(person=>{
-            if (!person || typeof person!=="object") return;
-            const preset=presetPersonnel.find(item=>item.id===person.id ||
-              item.name===person.name && item.department===person.department && item.role===person.role);
-            if (preset && person.preset===true && !String(person.history||"").trim()) person.history=preset.history;
-            person.appearance=personAppearance(person);
-            ["hairColor","eyeColor","hairstyle"].forEach(field=>{delete person[field];});
-          });
-          data.presetPersonnelVersion=3;
+        if (typeof data.presetRefreshRequired!=="boolean") throw new Error("预设人员更新状态格式不受支持");
+        if (data.presetRefreshDraft!==undefined) {
+          const draft=data.presetRefreshDraft, expected=new Map(presetRosterSlots.map(slot=>[slot.id,slot]));
+          if (!draft || draft.version!==1 || !Array.isArray(draft.people) || draft.people.length!==presetRosterSlots.length ||
+              !Array.isArray(draft.people) || new Set(draft.people.map(person=>person&&person.id)).size!==presetRosterSlots.length ||
+              !draft.people.every(person=>{
+                const slot=person&&expected.get(person.id);
+                return !!slot && person.preset===true && typeof person.name==="string" && !!person.name.trim() &&
+                  person.department===slot.department && person.role===slot.role && person.team===(slot.team||undefined) &&
+                  person.location===slot.location && person.workTemplate===(slot.workTemplate||undefined) &&
+                  typeof person.age==="string" && Number.parseInt(person.age,10)>=18 &&
+                  ["稳定者","映格者","跨越者","锚点"].includes(person.identity) && validStats(person.statValues) &&
+                  typeof person.presetRefined==="boolean";
+              }) || (draft.lastError!==undefined && typeof draft.lastError!=="string")) throw new Error("预设同事细化进度格式不受支持");
+          data.presetRefreshRequired=true;
         }
-        if (data.presetPersonnelVersion<4) {
-          data.people.forEach(person=>{
-            if (!person || typeof person!=="object") return;
-            const preset=presetPersonnel.find(item=>item.id===person.id ||
-              item.name===person.name && item.department===person.department && item.role===person.role);
-            if (!preset || person.preset!==true) return;
-            const profile=presetCharacterProfiles[preset.id], baseline=presetLegacyFields[preset.id];
-            if (!profile || !baseline) throw new Error("预设人员迁移配置缺失："+preset.id);
-            if (!String(person.history||"").trim() || person.history===presetCharacterDetails[preset.id].history) person.history=profile.history;
-            if (!String(person.style||"").trim() || person.style===baseline.style) person.style=profile.style;
-            if (profile.lost && (!String(person.lost||"").trim() || person.lost===baseline.lost)) person.lost=profile.lost;
-            person.appearance=personAppearance(person);
-          });
-          data.presetPersonnelVersion=4;
-        }
-        if (data.presetPersonnelVersion<5) {
-          data.people.forEach(person=>{
-            if (!person || typeof person!=="object" || person.preset!==true) return;
-            const preset=presetPersonnel.find(item=>item.id===person.id ||
-              item.name===person.name && item.department===person.department && item.role===person.role);
-            if (!preset) return;
-            const profile=presetCharacterProfiles[preset.id];
-            if (!profile) throw new Error("预设人员迁移配置缺失："+preset.id);
-            if (profile.lost) {
-              const previous=presetV4LostFields[preset.id];
-              if (!previous) throw new Error("预设失物迁移配置缺失："+preset.id);
-              if (person.lost===previous) person.lost=profile.lost;
-            }
-          });
-          data.presetPersonnelVersion=5;
-        }
-        if (data.presetPersonnelVersion<6) {
-          data.people.forEach(person=>{
-            if (!person || typeof person!=="object" || person.preset!==true) return;
-            const preset=presetPersonnel.find(item=>item.id===person.id ||
-              item.name===person.name && item.department===person.department && item.role===person.role);
-            if (!preset) return;
-            const generic=defaultSpeechProfile(person);
-            if (!String(person.speech_profile||"").trim() || person.speech_profile===generic) {
-              person.speech_profile=coworkerSpeechProfile(person,preset.id);
-            }
-          });
-          data.presetPersonnelVersion=6;
-        }
-        if (data.presetPersonnelVersion<7) {
-          Object.entries(staff).forEach(([id,person])=>{
-            const previous=legacyCoworkerSpeechProfile(person,id);
-            if (!String(data.staffSpeechProfiles[id]||"").trim() || data.staffSpeechProfiles[id]===previous) {
-              data.staffSpeechProfiles[id]=coworkerSpeechProfile(person,id);
-            }
-          });
-          data.people.forEach(person=>{
-            if (!person || typeof person!=="object" || person.preset!==true) return;
-            const preset=presetPersonnel.find(item=>item.id===person.id ||
-              item.name===person.name && item.department===person.department && item.role===person.role);
-            if (!preset) return;
-            const previous=legacyCoworkerSpeechProfile(person,preset.id), generic=defaultSpeechProfile(person);
-            if (!String(person.speech_profile||"").trim() || person.speech_profile===generic || person.speech_profile===previous) {
-              person.speech_profile=coworkerSpeechProfile(person,preset.id);
-            }
-          });
-          data.presetPersonnelVersion=7;
-        }
-        if (data.presetPersonnelVersion!==7) throw new Error("预设人员版本不受支持");
         const hasWorldEntries=data.worldEntries!==undefined;
         if (!hasWorldEntries) data.worldEntries=defaultWorldEntries.map(entry=>Object.assign({},entry));
         if (data.world === undefined) data.world="";
@@ -3106,7 +2940,9 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       };
       const schemaExample=aiPromptEnvelope(type,detail,context);
       const materialInstructions=type==="material_detail"?
-        "\n素材类型："+materialKind+"。\n"+materialSpec.guidance+"\n必须逐一输出这些字段名，不得遗漏："+materialSpec.fields.join("、")+"。":"";
+        "\n素材类型："+materialKind+"。\n"+materialSpec.guidance+"\n必须逐一输出这些字段名，不得遗漏："+materialSpec.fields.join("、")+
+        (materialKind==="profile"&&detail.material.preset_refinement?
+          "\n这是批量预设同事细化：从 source_material.content 的组合生成素材出发细化。年龄、生物种类、身份类别、部门、职位必须与原素材完全一致；姓名请生成新的自然中文姓名，并避开 source_material.avoid_names 中的姓名。外貌、性格和经历应体现已有性格特征与岗位，不得套用其他角色的经历。与玩家的关系只能写“新同事、尚未建立亲疏”等未定关系，不得编造过往交往。异能、异梦与失物只作为相互关联但独立的背景参考，不得把失物写成人物能力，也不得在返回字段中新增或改写它们。":""):"";
       const requestText="你是 ACB 夜班终端中的写作助手。请根据上下文生成内容。"+instructions[type]+
         materialInstructions+
         "\n只返回一个 JSON 对象，不要 Markdown 或说明文字。严格使用该外壳及字段格式："+
@@ -3119,7 +2955,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
           response=await fetch(url,{
             method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+apiKey},
             body:JSON.stringify({model:settings.model,messages:[{role:"user",content:requestText}],
-              max_tokens:type==="material_detail"?5000:type==="task_draft"?2600:900,stream:false}),
+              max_tokens:type==="material_detail"&&materialKind==="profile"?3000:type==="material_detail"?5000:type==="task_draft"?2600:900,stream:false}),
             signal:controller.signal
           });
         } catch (error) {
@@ -3280,12 +3116,12 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function header() {
       const d=getData(), time=d && d.work ? "第 "+(1+Math.floor(d.work.clock/1440))+" 日 · "+clockText(d.work.clock) : "夜班";
-      return '<header class="topbar"><div class="brand"><span class="brand-mark">A</span><span>ACB <span style="color:#b6bed4;font-weight:400">/</span> 夜班终端</span><span class="build-version">v0.1.2</span></div><div class="top-actions"><span class="top-meta">'+esc(time)+'</span>'+(ui.screen==="game"?taskShortcut(d):"")+'</div></header>';
+      return '<header class="topbar"><div class="brand"><span class="brand-mark">A</span><span>ACB <span style="color:#b6bed4;font-weight:400">/</span> 夜班终端</span><span class="build-version">v0.1.3</span></div><div class="top-actions"><span class="top-meta">'+esc(time)+'</span>'+(ui.screen==="game"?taskShortcut(d):"")+'</div></header>';
     }
     function back(label) { return '<button class="back" type="button" data-action="back">‹ 返回' + esc(label || "") + '</button>'; }
     function welcome() {
       const saved = readSaved();
-      return '<div class="shell"><main class="welcome"><div class="welcome-mark">A C B &nbsp; / &nbsp; 内部终端 <span class="build-version">v0.1.2</span></div><h1>异常管控局<br>员工日常</h1><p class="intro">情报部夜班即将开始。<br>核实线索、整理档案，并把信息交给需要的部门。</p><div class="welcome-line"></div><div class="stack">' +
+      return '<div class="shell"><main class="welcome"><div class="welcome-mark">A C B &nbsp; / &nbsp; 内部终端 <span class="build-version">v0.1.3</span></div><h1>异常管控局<br>员工日常</h1><p class="intro">情报部夜班即将开始。<br>核实线索、整理档案，并把信息交给需要的部门。</p><div class="welcome-line"></div><div class="stack">' +
         (saved ? '<button class="button primary wide" data-action="continue">继续上次记录</button><button class="button wide" data-action="create">新建档案</button>' : '<button class="button primary wide" data-action="create">建立员工档案</button>') +
         '</div><p class="welcome-footer">SUGARCUBE · 试玩框架<br>角色与事件均为示例内容</p></main></div>';
     }
@@ -3709,7 +3545,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         '<div class="action-group"><button class="button primary" type="button" data-action="ai-dialogue-apply">应用到当前对话</button><button class="button" type="button" data-action="ai-dialogue-cancel">放弃</button></div></section>':"";
       const composer=thread.kind==="notice" ? "" : thread.kind==="removed"?'<p class="footnote">该人员已从档案中删除，聊天记录仍保留。</p>':
         '<p class="footnote">自由输入暂不自动回复。</p><form id="chat-form" class="chat-composer"><label class="sr-only" for="chat-input">消息内容</label><textarea id="chat-input" name="text" maxlength="1000" rows="1" placeholder="输入消息" required></textarea><button class="button primary" type="submit">发送</button></form>';
-      return '<div class="chat-header">'+back("通讯")+'<div class="chat-heading"><h1>'+esc(thread.name)+'</h1><p class="minor">'+(thread.kind==="group"?"群聊":thread.kind==="notice"?"通知":"私聊")+' · v0.1.2</p></div>'+taskShortcut(d)+'</div>'+
+      return '<div class="chat-header">'+back("通讯")+'<div class="chat-heading"><h1>'+esc(thread.name)+'</h1><p class="minor">'+(thread.kind==="group"?"群聊":thread.kind==="notice"?"通知":"私聊")+' · v0.1.3</p></div>'+taskShortcut(d)+'</div>'+
         '<div class="chat-stream" tabindex="0" aria-label="聊天记录">'+(messages.length?messages.map(message=>chatMessageMarkup(message,thread)).join(""):'<p class="minor" data-chat-empty>暂无消息。</p>')+'</div>'+
         '<div class="chat-dock">'+(tools?'<div class="chat-tools">'+tools+'</div>':'')+(ui.aiDialogueStatus?'<p class="feedback" role="status">'+esc(ui.aiDialogueStatus)+'</p>':'')+aiPreview+composer+'</div>'+locationView;
     }
@@ -3785,9 +3621,16 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         '</div></section>';
     }
     function peoplePage() {
-      const people=getData().people;
+      const d=getData(), people=d.people, draft=d.presetRefreshDraft;
       const label=person=>person.preset?"预设同事 · 可编辑":"手动登记";
-      return back("档案") + '<p class="eyebrow">PERSONNEL / 人员记录</p><h1>人员记录</h1><p class="sub">记录同事与彼此的故事。</p>'+(ui.aiMaterialStatus&&ui.detail==="people"?'<div class="feedback" role="status">'+esc(ui.aiMaterialStatus)+'</div>':'')+'<section class="section"><div class="section-head"><h2>值班同事</h2></div><div class="list">'+Object.keys(staff).map(id=>row(staff[id].name,[staff[id].department,staff[id].role,staff[id].team,relationStage(getData().work.relationships[id].score)].filter(Boolean).join(" · "),"staff",id,'<span class="avatar">'+esc(staff[id].name.charAt(0))+'</span>')).join("")+'</div></section><section class="section"><button class="button primary wide" data-action="person-new">新增人员</button></section><section class="section"><div class="section-head"><h2>人员记录</h2><span class="section-kicker">'+people.length+' 人</span></div>' +
+      const progress=draft?presetRefreshProgress(draft):0;
+      const refreshLabel=ui.presetRefreshRunning?"正在细化…":draft?
+        (progress===36?"完成替换新同事":"继续细化新同事 · "+progress+"/36"):
+        "重新生成并 AI 细化 36 名同事";
+      const refreshNote=draft?
+        "上次进度已保存。失败项："+esc(draft.lastError||"无")+"；旧同事会在全部完成后才替换。":
+        "使用已保存的 AI 接口，逐人发送 36 次请求；全部成功后才替换旧同事并清除其聊天关系。";
+      return back("档案") + '<p class="eyebrow">PERSONNEL / 人员记录</p><h1>人员记录</h1><p class="sub">记录同事与彼此的故事。</p>'+(ui.aiMaterialStatus&&ui.detail==="people"?'<div class="feedback" role="status">'+esc(ui.aiMaterialStatus)+'</div>':'')+'<section class="section"><div class="section-head"><h2>值班同事</h2></div><div class="list">'+Object.keys(staff).map(id=>row(staff[id].name,[staff[id].department,staff[id].role,staff[id].team,relationStage(getData().work.relationships[id].score)].filter(Boolean).join(" · "),"staff",id,'<span class="avatar">'+esc(staff[id].name.charAt(0))+'</span>')).join("")+'</div></section><section class="section"><button class="button primary wide" data-action="preset-refresh"'+(ui.presetRefreshRunning?' disabled':'')+'>'+refreshLabel+'</button>'+(ui.presetRefreshRunning?'<button class="button wide" data-action="preset-refresh-pause">暂停细化</button>':'')+'<p class="footnote">'+refreshNote+'</p><button class="button primary wide" data-action="person-new">新增人员</button></section><section class="section"><div class="section-head"><h2>人员记录</h2><span class="section-kicker">'+people.length+' 人</span></div>' +
         (people.length ? '<div class="list">'+people.map(person=>row(person.name,[person.department,person.role,person.team,label(person)].filter(Boolean).join(" · ") || "尚未填写职位","person",person.id,'<span class="avatar">'+esc(person.name.charAt(0))+'</span>')).join("")+'</div>' : '<p class="minor">还没有人员记录。</p>')+'</section>';
     }
     function staffPage() {
@@ -3929,12 +3772,11 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
             "态度："+result.attitude,"性格："+result.personality
           ].join("\n\n")};
         } else if (selectedType==="lost") {
-          const motif=pick(crossingMotifs);
-          draft={type:selectedType,title:motif.name+"主题失物",content:[
-            "失物名称："+motif.name+"主题失物","来源：主体在异梦醒来后发现；是否由梦境带出仍待核实。",
-            "观察到的特征："+motif.lost,"效应与限制："+motif.ability,
-            "与异梦/主体的关系：同一主题「"+motif.name+"」及其规则「"+motif.dream+"」同时出现在相关异梦记录中，关联尚未证明因果。",
-            "不确定之处：出现机制、实体意图及是否能离开主体附近均未验证；不把失物效应当成人物异能。"
+          const dream=dreamInspiration("相关坐标"), lost=lostEntityInspiration("相关坐标",dream.location,true);
+          draft={type:selectedType,title:"异梦坐标相关失物",content:[
+            "异梦场景："+dream.location+" · "+dream.description,
+            "观察到的特征："+lost,
+            "不确定之处：失物的具体意图、出现机制及是否能离开主体附近均未验证；不把失物效应当成人物异能。"
           ].join("\n\n")};
         } else if (selectedType==="case") {
           const record=inlineCaseRecord("random");
@@ -3986,6 +3828,192 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       }).catch(error=>{
         ui.aiMaterialDraft=null; ui.aiMaterialStatus="细化失败："+(error instanceof Error?error.message:String(error));
       }).finally(()=>{ui.aiMaterialGenerating=false;render();});
+    }
+    function presetProfileContent(person) {
+      return [
+        "这是由游戏组合生成库抽出的基础人物素材。请在这些素材上细化，不要更换身份类别、部门、职位或年龄。",
+        "姓名（请重新取一个自然的中文姓名）："+person.name,
+        "性别："+person.gender,
+        "年龄："+person.age,
+        "生物种类："+person.species,
+        "身份类别："+person.identity,
+        "部门："+person.department,
+        "职位："+person.role,
+        "小队："+(person.team||"无"),
+        "生成的外貌："+person.appearance,
+        "生成的性格："+person.personality,
+        "生成的行事作风："+person.style,
+        "生成的个人特征："+(person.traits||"无"),
+        "生成的经历/照护背景："+(person.history||"无"),
+        person.ability?"组合生成的跨越者异能（只作背景参考，不得改写）："+person.ability:"",
+        person.dream?"组合生成的异梦（只作背景参考，不得改写）："+person.dream:"",
+        person.lost?"组合生成的失物（只作背景参考，不得改写）："+person.lost:"",
+        "初始关系：只是新登记的同事，与玩家的亲疏尚未建立。"
+      ].filter(Boolean).join("\n\n");
+    }
+    function clearPresetColleagueData(data,removedIds) {
+      const threadIds=new Set(removedIds.map(id=>"person:"+id)), removedMessageIds=new Set();
+      data.messages=data.messages.filter(message=>{
+        if (!threadIds.has(messageThread(message))) return true;
+        removedMessageIds.add(message.id);
+        return false;
+      });
+      removedMessageIds.forEach(id=>{delete data.read[id];});
+      if (!data.roster) return;
+      const personKeys=new Set(Array.from(threadIds));
+      const cleanMap=map=>{
+        if (!map || typeof map!=="object" || Array.isArray(map)) return;
+        for (const [key,value] of Object.entries(map)) {
+          if (personKeys.has(key)) {
+            delete map[key];
+            continue;
+          }
+          if (value && typeof value==="object" && !Array.isArray(value)) {
+            personKeys.forEach(personKey=>{delete value[personKey];});
+          }
+        }
+      };
+      ["configs","days","weeks","previousAutomaticDays","previousAutomaticWeeks",
+        "previousAutomaticDaysV4","previousAutomaticDaysV5","previousAutomaticDaysV6","previousAutomaticDaysV7",
+        "previousAutomaticWeeksV6","previousAutomaticWeeksV7"].forEach(key=>cleanMap(data.roster[key]));
+      if (data.roster.notices && typeof data.roster.notices==="object") {
+        Object.keys(data.roster.notices).forEach(id=>{
+          if (personKeys.has(data.roster.notices[id]&&data.roster.notices[id].by)) delete data.roster.notices[id];
+        });
+      }
+    }
+    function refinedPresetPerson(person,payload,usedNames) {
+      if (!payload || payload.material_kind!=="profile" || payload.category!=="character") {
+        throw new Error("AI 返回的不是人物档案细化结果。");
+      }
+      const fields=Object.fromEntries(payload.fields.map(field=>[field.name,field.value.trim()]));
+      const ageMatch=/\d{1,3}/.exec(fields["年龄"]||"");
+      if (!ageMatch || Number(ageMatch[0])!==Number.parseInt(person.age,10) ||
+          fields["生物种类"]!==person.species || fields["身份类别"]!==person.identity ||
+          fields["部门"]!==person.department || fields["职位"]!==person.role) {
+        throw new Error("细化结果改动了生成器给出的年龄、身份或岗位，未采用。");
+      }
+      const name=String(fields["姓名"]||"").trim();
+      if (!name || Array.from(name).length>24 || /[\s:：，,。！？!?"“”]/.test(name) || usedNames.has(name)) {
+        throw new Error("AI 生成的姓名为空、格式不合适或与现有人物重名。");
+      }
+      return Object.assign({},person,{
+        name:name,
+        appearance:fields["外貌"],
+        personality:fields["性格"],
+        profile:fields["性格"],
+        history:fields["经历"],
+        relationship:fields["与玩家的关系"],
+        speech_profile:fields["说话方式"],
+        preset:true,
+        presetRefined:true
+      });
+    }
+    function presetRefreshProgress(draft) {
+      return draft.people.filter(person=>person.presetRefined).length;
+    }
+    function commitPresetRefresh(data,draft) {
+      const next=JSON.parse(JSON.stringify(data));
+      const oldIds=next.people.filter(person=>person&&person.preset===true).map(person=>person.id);
+      clearPresetColleagueData(next,oldIds);
+      next.people=next.people.filter(person=>!person||person.preset!==true)
+        .concat(draft.people.map(person=>Object.assign({},person,{preset:true,presetRefined:true})));
+      next.presetPersonnelVersion=8;
+      next.presetRefreshRequired=false;
+      delete next.presetRefreshDraft;
+      State.variables.acb=next;
+      save();
+      if (ui.storageWarning) {
+        State.variables.acb=data;
+        return false;
+      }
+      return true;
+    }
+    function pausePresetRefresh() {
+      ui.presetRefreshPauseRequested=true;
+      ui.aiMaterialStatus="当前请求完成后暂停；已完成的进度会保留。";
+      render();
+    }
+    async function runPresetRefresh() {
+      if (ui.presetRefreshRunning) return;
+      const data=getData(), settings=readAiSettings();
+      if (!settings.apiKey) {
+        ui.aiMaterialStatus="请先在“档案与工具 → AI 接口设置”保存 API 密钥。";
+        render();
+        return;
+      }
+      if (!data.presetRefreshDraft) {
+        if (!window.confirm("将从组合生成库重新生成 36 名成年同事，并逐人调用一次 AI 细化（共 36 次请求，可能消耗 API 额度）。全部成功后才替换旧预设同事，并清除他们的关系和聊天记录。确定开始吗？")) return;
+        try {
+          data.presetRefreshDraft={version:1,people:generatePresetPersonnel(),startedAt:new Date().toISOString()};
+          data.presetRefreshRequired=true;
+          save();
+          if (ui.storageWarning) {
+            delete data.presetRefreshDraft;
+            ui.aiMaterialStatus="无法保存批处理进度，因此没有发送 AI 请求。请检查浏览器存储空间后重试。";
+            render();
+            return;
+          }
+        } catch (error) {
+          ui.aiMaterialStatus="生成新同事失败："+(error instanceof Error?error.message:String(error));
+          render();
+          return;
+        }
+      }
+      const draft=data.presetRefreshDraft;
+      if (!draft || !Array.isArray(draft.people) || draft.people.length!==presetRosterSlots.length) {
+        ui.aiMaterialStatus="批处理进度不完整；旧同事未替换，请检查存档。";
+        render();
+        return;
+      }
+      ui.presetRefreshRunning=true;
+      ui.presetRefreshPauseRequested=false;
+      try {
+        for (let index=0;index<draft.people.length;index++) {
+          if (ui.presetRefreshPauseRequested) break;
+          const person=draft.people[index];
+          if (person.presetRefined) continue;
+          const completed=presetRefreshProgress(draft);
+          const usedNames=new Set(data.people.filter(item=>item&&item.preset!==true).map(item=>item.name));
+          draft.people.forEach(item=>usedNames.add(item.name));
+          draft.people.filter(item=>item.presetRefined).forEach(item=>usedNames.add(item.name));
+          ui.aiMaterialStatus="正在细化第 "+(completed+1)+"/36 位同事："+person.department+" · "+person.role+"…";
+          render();
+          try {
+            const response=await requestStructuredAi("material_detail",{material:{
+              id:person.id,type:"profile",title:person.name,content:presetProfileContent(person),
+              preset_refinement:true,avoid_names:Array.from(usedNames)
+            }});
+            draft.people[index]=refinedPresetPerson(person,response.payload,usedNames);
+            delete draft.lastError;
+            save();
+            if (ui.storageWarning) throw new Error("AI 结果无法写入本地进度，已暂停后续请求。");
+          } catch (error) {
+            draft.lastError="第 "+(completed+1)+"/36 位细化失败："+(error instanceof Error?error.message:String(error));
+            save();
+            ui.aiMaterialStatus=draft.lastError+(ui.storageWarning?" 当前进度也无法保存，请先检查浏览器存储空间。":" 旧同事尚未替换；修复问题后可继续。");
+            return;
+          }
+        }
+        if (ui.presetRefreshPauseRequested) {
+          save();
+          ui.aiMaterialStatus="已暂停，"+presetRefreshProgress(draft)+"/36 位细化结果已保存；点击继续即可接着处理。";
+          return;
+        }
+        if (presetRefreshProgress(draft)===draft.people.length) {
+          if (!commitPresetRefresh(data,draft)) {
+            ui.aiMaterialStatus="全部细化已完成，但替换结果无法保存；旧同事仍保留，请检查浏览器存储空间后重试。";
+            return;
+          }
+          ui.aiMaterialStatus="36 位新同事已细化并替换完成；旧预设同事的关系与聊天记录已清除。";
+        }
+      } catch (error) {
+        ui.aiMaterialStatus="批量细化中止："+(error instanceof Error?error.message:String(error))+" 旧同事未替换。";
+      } finally {
+        ui.presetRefreshRunning=false;
+        ui.presetRefreshPauseRequested=false;
+        render();
+      }
     }
     function startAiCaseRefinement() {
       const record=getData().cases.find(item=>item.id===ui.caseId);
@@ -4449,6 +4477,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         if (!getData().ideas.some(idea=>idea.id===value)) return;
         ui.ideaId=value; startAiMaterialRefinement(); return;
       }
+      if (action==="preset-refresh") { runPresetRefresh(); return; }
+      if (action==="preset-refresh-pause") { pausePresetRefresh(); return; }
       if (action==="ai-material-apply") { applyAiMaterial(); return; }
       if (action==="ai-import-delete") { deleteAiImport(value); return; }
       if (action==="ai-import-clear") {
