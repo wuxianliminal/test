@@ -176,6 +176,25 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     .scene-option[aria-expanded="true"]{border-color:var(--purple);background:#29263d}
     .inspect-panel{margin-top:8px;padding:10px 12px;border-left:3px solid var(--purple);border-radius:0 8px 8px 0;background:#22243a;line-height:1.6;overflow-wrap:anywhere}
     .inspect-panel[hidden]{display:none}
+    .scene-story{position:relative;overflow:hidden;padding:18px;border:1px solid #46506b;border-radius:16px;background:radial-gradient(ellipse at 90% 0%,rgba(131,126,185,.2),transparent 48%),linear-gradient(145deg,#222940,#191e30 70%,#28233a);box-shadow:0 10px 28px rgba(0,0,0,.18)}
+    .scene-story:after{content:"";position:absolute;right:-30px;bottom:-48px;width:150px;height:110px;border:1px solid rgba(187,194,225,.12);border-radius:50%;box-shadow:0 0 0 18px rgba(187,194,225,.025),0 0 0 38px rgba(187,194,225,.02);pointer-events:none}
+    .scene-story .scene-kicker{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.76rem;letter-spacing:.04em}
+    .scene-story p{position:relative;z-index:1;margin:13px 0 0;color:#e3e7f4;font-size:1rem;line-height:1.75}
+    .scene-interactions h3{margin:14px 0 7px;color:var(--muted);font-size:.8rem;font-weight:600}
+    .scene-interactions .scene-options{grid-template-columns:1fr}
+    .scene-extras{margin-top:18px;border:1px solid #343c53;border-radius:10px;background:#171c2b}
+    .scene-extras summary{min-height:44px;padding:12px;color:var(--blue);font-size:.88rem;font-weight:600;cursor:pointer}
+    .scene-extras .section{margin:0;padding:0 12px 12px}
+    .daily-progress{height:7px;margin:12px 0 6px;overflow:hidden;border-radius:9px;background:#323950}
+    .daily-progress span{display:block;width:var(--progress);height:100%;border-radius:inherit;background:linear-gradient(90deg,#91cbfa,#aa9bd0)}
+    .daily-task{width:100%;display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:11px;background:#1a2030;color:var(--text);text-align:left}
+    .daily-task+.daily-task{margin-top:8px}
+    .daily-task:disabled{opacity:.62}
+    .daily-task .task-copy{flex:1;min-width:0}
+    .daily-task .task-name{display:block;font-weight:650}
+    .daily-task .task-source{display:block;margin-top:3px;color:var(--muted);font-size:.76rem;line-height:1.4}
+    .daily-task .task-state{color:var(--blue);font-size:.74rem;white-space:nowrap}
+    .performance-number{font-size:1.2rem;font-weight:700;color:var(--blue)}
     .inspect-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
     .inspect-close{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--blue)}
     .stack{display:grid;gap:10px}
@@ -266,7 +285,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     .chat-composer .button{flex:none}
     .chat-dock .footnote{margin:0 0 4px;font-size:.72rem}
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-    .navigation{position:fixed;z-index:6;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:720px;display:grid;grid-template-columns:repeat(4,1fr);padding:5px 8px calc(5px + env(safe-area-inset-bottom));border-top:1px solid #39425c;background:rgba(18,22,36,.98)}
+    .navigation{position:fixed;z-index:6;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:720px;display:grid;grid-template-columns:repeat(5,1fr);padding:5px 8px calc(5px + env(safe-area-inset-bottom));border-top:1px solid #39425c;background:rgba(18,22,36,.98)}
     .task-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(90vw,400px);max-width:100%;height:100%;max-height:100%;padding:0;border:0;border-left:1px solid #53627a;background:var(--bg);color:var(--text);overflow-y:auto}
     .task-drawer[open]{display:block;animation:drawer-in .2s ease-out}
     .task-drawer::backdrop{background:rgba(5,8,17,.64)}
@@ -1503,10 +1522,11 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     const icons = {
       today:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3M8 17h6"/></svg>',
       places:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V7l8-4 8 4v13M3 20h18M9 20v-5h6v5M8 9h.01M12 9h.01M16 9h.01"/></svg>',
+      work:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 5V3h6v2M8 11h8M8 15h5"/></svg>',
       messages:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5zM8 9h8M8 12h5"/></svg>',
-      archive:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 4v3h6V4M8 11h8M8 15h6"/></svg>'
+      archive:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20c0-3.5 2.8-6 7-6s7 2.5 7 6M4 4h3M17 4h3"/></svg>'
     };
-    const tabNames = { today:"场景", places:"地图", messages:"通讯", archive:"档案" };
+    const tabNames = { today:"场景", work:"工作", places:"地图", messages:"通讯", archive:"我的" };
     const esc = value => String(value == null ? "" : value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
     const getData = () => State.variables.acb;
     const findMission = id => missions.find(mission=>mission.id===id);
@@ -1539,7 +1559,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     const careerHasUrgentWork = d => careerTemplate(d).urgent;
     const legacyUrgent = d => careerHasUrgentWork(d) && d.stage>=3 && d.stage<=5;
     function freshWork() {
-      return {clock:1200,active:null,paused:null,mandatory:"pending",volunteer:"pending",mandatoryId:"silent-call",volunteerId:"rain-stop",deadline:null,completed:[],
+      return {clock:1200,dailyDay:1,dailyRecords:[],active:null,paused:null,mandatory:"pending",volunteer:"pending",mandatoryId:"silent-call",volunteerId:"rain-stop",deadline:null,completed:[],
         relationships:{ning:{score:0,lastTalk:null,notes:[],memo:"",meetings:[],nearby:false},shen:{score:0,lastTalk:null,notes:[],memo:"",meetings:[],nearby:false}}};
     }
     function validWork(work) {
@@ -1554,7 +1574,13 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         (work.urgentRemaining===undefined || Number.isFinite(work.urgentRemaining) && work.urgentRemaining>=0) &&
         ["pending","offered","active","done","passed"].includes(work.volunteer) &&
         (work.deadline===null || Number.isInteger(work.deadline)) &&
-        Array.isArray(work.completed) && work.completed.every(item=>item && findMission(item.id) && typeof item.time==="string" && Array.isArray(item.notes)) &&
+        Number.isInteger(work.dailyDay) && work.dailyDay>=1 &&
+        Array.isArray(work.dailyRecords) && work.dailyRecords.every(item=>item && Number.isInteger(item.day) && item.day>=1 &&
+          Number.isInteger(item.completedCount) && item.completedCount>=0 && Number.isInteger(item.assignedCount) &&
+          item.completedCount<=item.assignedCount && typeof item.time==="string" && Array.isArray(item.taskIds) &&
+          item.taskIds.every(id=>availableRoutineIds.includes(id))) &&
+        Array.isArray(work.completed) && work.completed.every(item=>item && findMission(item.id) && typeof item.time==="string" &&
+          Array.isArray(item.notes) && (item.day===undefined || Number.isInteger(item.day) && item.day>=0)) &&
         work.relationships && Object.keys(staff).every(id=>{
           const r=work.relationships[id];
           return r && Number.isInteger(r.score) && r.score>=0 && r.score<=10 &&
@@ -2221,6 +2247,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
             data.worldReview.some(id=>typeof id!=="string" || !data.worldEntries.some(entry=>entry.id===id) || !worldRevisions[id]) ||
             new Set(data.worldReview).size!==data.worldReview.length) throw new Error("世界词条更新记录格式不受支持");
         if (data.work === undefined) data.work=freshWork();
+        if (data.work.dailyDay===undefined) data.work.dailyDay=Math.max(1,Math.floor((data.work.clock-1200)/1440)+1);
+        if (data.work.dailyRecords===undefined) data.work.dailyRecords=[];
         if (!careerHasUrgentWork(data)) {
           if (data.stage>=3 && data.stage<=5) data.stage=2;
           const activeMission=data.work.active && findMission(data.work.active.id);
@@ -2315,7 +2343,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function taskShortcut(d) {
       const current=d.work.active;
-      return '<button class="task-shortcut" type="button" data-action="task-open" aria-haspopup="dialog" aria-controls="task-drawer" aria-label="'+esc(current?"查看任务："+findMission(current.id).title:"查看任务记录")+'">任务'+(current?' ·':'')+'</button>';
+      return '<button class="task-shortcut" type="button" data-action="task-open" aria-haspopup="dialog" aria-controls="task-drawer" aria-label="'+esc(current?"查看工作："+findMission(current.id).title:"查看工作记录")+'">工作'+(current?' ·':'')+'</button>';
     }
     function header() {
       const d=getData(), time=d && d.work ? "第 "+(1+Math.floor(d.work.clock/1440))+" 日 · "+clockText(d.work.clock) : "夜班";
@@ -2438,14 +2466,18 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const people=p.people.map(person=>'<div class="row"><span class="avatar">'+esc(person.charAt(0))+'</span><span class="row-main"><span class="row-title">'+esc(person.split(" · ")[0])+'</span><span class="row-sub">'+esc(person.split(" · ")[1]||"在此活动")+'</span></span></div>').join("")+
         Object.keys(staff).filter(id=>staffLocation(id,d)===d.location).map(id=>row(staff[id].name,staff[id].department+" · "+staff[id].role+" · "+staffActivity(id,d),"staff-dialog",id,'<span class="avatar blue">'+esc(staff[id].name.charAt(0))+'</span>')).join("")+
         d.people.filter(person=>rosterState("person:"+person.id,d).location===d.location).map(person=>row(person.name,([person.department,person.role].filter(Boolean).join(" · ")||"已登记同事")+" · "+rosterState("person:"+person.id,d).activity,"person",person.id,'<span class="avatar blue">'+esc(person.name.charAt(0))+'</span>')).join("");
-      const objects=sceneObjects(d);
-      return '<p class="eyebrow">SCENE / '+esc(p.kind)+'</p><h1>'+esc(p.name)+'</h1><p class="sub">'+esc(clockText(d.work.clock))+' · '+(active?esc(active.title):"夜班待命")+'</p>'+
-        '<section class="section"><div class="scene"><p>'+esc(p.description)+'</p></div>'+((ui.sceneNotice||ui.result&&!ui.feedbackArea)?'<div class="feedback" role="status">'+esc(ui.sceneNotice||ui.result)+'</div>':'')+'</section>'+volunteerNotice(d)+
+      const objects=sceneObjects(d), peopleCount=p.people.length+
+        Object.keys(staff).filter(id=>staffLocation(id,d)===d.location).length+
+        d.people.filter(person=>rosterState("person:"+person.id,d).location===d.location).length;
+      const activities=!legacyUrgent(d)&&(!active||active.kind==="routine")?sceneActivities[d.location]||[]:[];
+      const destinations=!legacyUrgent(d)&&(!active||active.kind==="routine")?exits(d.location):[];
+      const extraActions=activities.length||destinations.length;
+      return '<p class="eyebrow">SCENE / '+esc(p.kind)+'</p><h1>'+esc(p.name)+'</h1><p class="sub">'+(active?esc(active.title):"夜班待命")+'</p>'+
+        '<section class="scene-story"><div class="scene-kicker"><span class="badge blue"><span class="dot"></span>'+esc(p.kind)+'</span><span>'+esc(clockText(d.work.clock))+'</span></div><p>'+esc(p.description)+'</p></section>'+
+        ((ui.sceneNotice||ui.result&&!ui.feedbackArea)?'<div class="feedback" role="status">'+esc(ui.sceneNotice||ui.result)+'</div>':'')+volunteerNotice(d)+
         (legacyUrgent(d)?'<section class="section"><button class="button primary" data-action="detail" data-value="task">继续旧商场示例进度</button></section>':missionScene(d))+
-        '<section class="section"><div class="section-head"><h2>在场的人</h2></div><div class="list">'+(people||'<p class="minor">这里暂时没有其他人。</p>')+'</div></section>'+
-        '<section class="section"><div class="section-head"><h2>可以查看</h2></div><div class="scene-options">'+objects.map((item,i)=>rosterBoardDepartments[d.location] && item[0].includes("值班表")?sceneOption(item[0],"","roster-open",rosterBoardDepartments[d.location]):sceneOption(item[0],"","inspect",String(i),' aria-expanded="false" aria-controls="inspect-panel"')).join("")+'</div><div id="inspect-panel" class="inspect-panel" hidden><div class="inspect-head"><strong data-inspect-title></strong><button class="inspect-close" type="button" data-action="close-inspect">收起</button></div><p data-inspect-text role="status"></p></div></section>'+
-        (!legacyUrgent(d)&&(!active||active.kind==="routine")?'<section class="section" data-scene-section="activity"><div class="section-head"><h2>可以做的事</h2></div><div class="scene-options">'+(sceneActivities[d.location]||[]).map((item,i)=>sceneOption(item[0],item[2]+"分钟","scene-activity",String(i))).join("")+sceneOption("等待","5分钟","wait","")+'</div>'+(ui.result&&ui.feedbackArea==="activity"?'<div class="feedback" role="status">'+esc(ui.result)+'</div>':'')+'</section>':"")+
-        (!legacyUrgent(d)&&(!active||active.kind==="routine")&&exits(d.location).length?'<section class="section"><div class="section-head"><h2>附近地点</h2></div><div class="scene-options">'+exits(d.location).map(id=>sceneOption(places[id].name,travelMinutes(d.location,id)+"分钟","scene-move",id)).join("")+'</div></section>':"")+
+        '<section class="section scene-interactions"><div class="section-head"><h2>互动点</h2><span class="section-kicker">'+(peopleCount+objects.length)+' 处</span></div><h3>在场人员</h3><div class="list">'+(people||'<p class="minor">这里暂时没有其他人。</p>')+'</div><h3>环境与线索</h3><div class="scene-options">'+objects.map((item,i)=>rosterBoardDepartments[d.location] && item[0].includes("值班表")?sceneOption(item[0],"","roster-open",rosterBoardDepartments[d.location]):sceneOption(item[0],"","inspect",String(i),' aria-expanded="false" aria-controls="inspect-panel"')).join("")+'</div><div id="inspect-panel" class="inspect-panel" hidden><div class="inspect-head"><strong data-inspect-title></strong><button class="inspect-close" type="button" data-action="close-inspect">收起</button></div><p data-inspect-text role="status"></p></div></section>'+
+        (extraActions?'<details class="scene-extras"'+(ui.feedbackArea==="activity"?' open':'')+'><summary>其他行动与附近地点</summary>'+(activities.length?'<section class="section" data-scene-section="activity"><div class="section-head"><h2>日常行动</h2></div><div class="scene-options">'+activities.map((item,i)=>sceneOption(item[0],item[2]+"分钟","scene-activity",String(i))).join("")+sceneOption("等待","5分钟","wait","")+'</div>'+(ui.result&&ui.feedbackArea==="activity"?'<div class="feedback" role="status">'+esc(ui.result)+'</div>':'')+'</section>':"")+(destinations.length?'<section class="section"><div class="section-head"><h2>附近地点</h2></div><div class="scene-options">'+destinations.map(id=>sceneOption(places[id].name,travelMinutes(d.location,id)+"分钟","scene-move",id)).join("")+'</div></section>':"")+'</details>':"")+
         (d.stage>0&&d.stage<3&&!active?'<section class="section"><button class="button" data-action="detail" data-value="task">继续旧商场示例</button></section>':'');
     }
     function volunteerNotice(d) {
@@ -2455,9 +2487,27 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function missionsPage() {
       const d=getData();
-      return back("任务")+'<p class="eyebrow">WORK / 普通任务</p><h1>普通任务</h1><p class="sub">选择一项工作；紧急指派可能中断当前安排。</p><section class="section"><div class="list">'+
-        missions.filter(m=>availableRoutineIds.includes(m.id)).map(m=>row(m.title,d.work.completed.some(item=>item.id===m.id)?"已完成":m.source,"mission-open",m.id,'<span class="avatar blue">工</span>')).join("")+
-        '</div></section>';
+      const completed=d.work.completed.filter(item=>item.day===d.work.dailyDay && findMission(item.id).kind==="routine");
+      const doneIds=new Set(completed.map(item=>item.id)), active=d.work.active&&findMission(d.work.active.id);
+      const blocked=!!active||!!d.work.paused||!!legacyUrgent(d);
+      const progress=Math.round(completed.length/availableRoutineIds.length*100);
+      const taskCards=missions.filter(m=>availableRoutineIds.includes(m.id)).map(m=>{
+        const done=doneIds.has(m.id), inProgress=active&&active.id===m.id;
+        const status=done?"已完成":inProgress?"进行中":blocked?"等待当前工作":"待处理";
+        return '<button class="daily-task" type="button" data-action="mission-start" data-value="'+esc(m.id)+'"'+(done||blocked?' disabled':'')+'><span class="avatar blue">'+(done?"✓":"工")+'</span><span class="task-copy"><span class="task-name">'+esc(m.title)+'</span><span class="task-source">'+esc(m.source)+'</span></span><span class="task-state">'+status+'</span></button>';
+      }).join("");
+      const current=active?'<div class="scene"><p class="minor">当前工作</p><strong>'+esc(active.title)+'</strong><p>'+esc(missionTarget(d.work.active))+'</p><button class="button" data-action="tab" data-value="today">回到场景继续</button></div>':"";
+      const offeredUrgent=d.work.mandatory==="offered"||d.work.volunteer==="offered";
+      const canClose=!blocked&&!offeredUrgent;
+      const history=d.work.dailyRecords.slice().reverse().slice(0,5).map(record=>
+        '<div class="timeline-item"><small>第 '+record.day+' 班 · '+esc(record.time)+'</small>完成 '+record.completedCount+' / '+record.assignedCount+' 项日常工作</div>'
+      ).join("");
+      return back("工作")+'<p class="eyebrow">WORK / 每日工作</p><h1>当班工作清单</h1><p class="sub">日常工作已自动列入，按自己的顺序逐项处理。</p>'+
+        '<section class="section"><div class="hero"><span class="badge blue"><span class="dot"></span>第 '+d.work.dailyDay+' 班</span><div class="hero-title">完成 '+completed.length+' / '+availableRoutineIds.length+' 项</div><div class="daily-progress" role="progressbar" aria-label="当班日常工作完成进度" aria-valuenow="'+completed.length+'" aria-valuemin="0" aria-valuemax="'+availableRoutineIds.length+'" style="--progress:'+progress+'%"><span></span></div><p class="hero-copy">下班时会记录完成量。</p></div></section>'+
+        (ui.result?'<div class="feedback" role="status">'+esc(ui.result)+'</div>':"")+(current?'<section class="section">'+current+'</section>':"")+
+        '<section class="section"><div class="section-head"><h2>待办工单</h2><span class="section-kicker">'+(availableRoutineIds.length-completed.length)+' 项待完成</span></div>'+taskCards+'</section>'+
+        '<section class="section"><button class="button primary wide" data-action="shift-close"'+(canClose?'':' disabled')+'>结束本班并结算</button>'+(canClose?'<p class="footnote">结束后保存完成量，并进入下一班。</p>':'<p class="footnote">'+(offeredUrgent?"请先回应紧急通知。":"请先完成当前工作，再结束本班。")+'</p>')+'</section>'+
+        (history?'<section class="section"><div class="section-head"><h2>近期班次记录</h2></div><div class="timeline">'+history+'</div></section>':"");
     }
     function missionPreview() {
       const d=getData(), m=findMission(ui.missionId);
@@ -2521,17 +2571,18 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const missed='<p class="minor" data-drawer-missed'+(careerHasUrgentWork(d) && d.work.mandatory==="missed"?'':' hidden')+'>'+esc(findMission(d.work.mandatoryId).title)+'：响应超时，已由其他队伍接手。</p>';
       const completed=workRecordRows(d.work.completed);
       return '<dialog id="task-drawer" class="task-drawer" aria-labelledby="task-drawer-title"><header class="drawer-header"><h1 id="task-drawer-title">任务记录</h1><button class="back" type="button" data-action="task-close">关闭</button></header><div class="drawer-body">'+
-        urgentNotice(d)+'<section class="section"><div class="scene-options">'+sceneOption("领取普通工作","","task-page","missions")+sceneOption("工作记录","","task-page","mission-history")+'</div></section>'+active+pending+'<section class="section"><h2>已完成</h2>'+missed+(completed||'<p class="minor" data-drawer-empty'+(d.work.mandatory==="missed"?' hidden':'')+'>暂无记录。</p>')+'</section></div></dialog>';
+        urgentNotice(d)+        '<section class="section"><div class="scene-options">'+sceneOption("每日工作安排","","task-page","missions")+sceneOption("工作记录","","task-page","mission-history")+'</div></section>'+active+pending+'<section class="section"><h2>已完成</h2>'+missed+(completed||'<p class="minor" data-drawer-empty'+(d.work.mandatory==="missed"?' hidden':'')+'>暂无记录。</p>')+'</section></div></dialog>';
     }
     function missionHistory() {
       const work=getData().work, done=work.completed;
       const missed=work.mandatory==="missed"?'<div class="scene"><p>'+esc(findMission(work.mandatoryId).title)+'：响应超时，由指派员重新调配队伍。</p></div>':"";
       const activities=getData().sceneLog;
-      return back("任务")+'<p class="eyebrow">WORK LOG / 工作记录</p><h1>工作记录</h1><section class="section">'+missed+(done.length?'<div class="list">'+workRecordRows(done)+'</div>':missed?'':'<p class="minor">还没有完成的任务。</p>')+'</section>'+
+      const shifts=work.dailyRecords.slice().reverse().map(record=>'<div class="timeline-item"><small>第 '+record.day+' 班 · '+esc(record.time)+'</small>完成 '+record.completedCount+' / '+record.assignedCount+' 项日常工作</div>').join("");
+      return back("工作")+'<p class="eyebrow">WORK LOG / 工作记录</p><h1>工作记录</h1><section class="section"><div class="section-head"><h2>班次表现</h2></div>'+(shifts?'<div class="timeline">'+shifts+'</div>':'<p class="minor">还没有结算过班次。</p>')+'</section><section class="section"><div class="section-head"><h2>完成的工作</h2></div>'+missed+(done.length?'<div class="list">'+workRecordRows(done)+'</div>':missed?'':'<p class="minor">还没有完成的工作。</p>')+'</section>'+
         '<section class="section"><h2>日常活动</h2><div class="timeline" style="margin-top:12px">'+(activities.length?activities.slice().reverse().map(entry=>'<div class="timeline-item"><small>'+esc(entry.time)+' · '+esc(places[entry.location].name)+'</small>'+esc(entry.text)+'</div>').join(""):'<div class="timeline-item">还没有活动记录。</div>')+'</div></section>';
     }
     function workRecordRows(completed) {
-      return completed.map((item,index)=>row(findMission(item.id).title,item.time,"work-record",String(index),'<span class="avatar blue">工</span>')).reverse().join("");
+      return completed.map((item,index)=>row(findMission(item.id).title,(item.day?'第 '+item.day+' 班 · ':"")+item.time,"work-record",String(index),'<span class="avatar blue">工</span>')).reverse().join("");
     }
     function workRecordPage() {
       const item=getData().work.completed[ui.workRecordIndex];
@@ -2712,8 +2763,22 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         '<div class="chat-dock">'+(tools?'<div class="chat-tools">'+tools+'</div>':'')+composer+'</div>'+locationView;
     }
     function archive() {
-      const p=getData().profile;
-      return '<p class="eyebrow">PERSONNEL / 个人终端</p><h1>档案</h1><p class="sub">记录与设置</p><section class="section"><div class="hero"><span class="badge blue"><span class="dot"></span> 在职</span><div class="hero-title">' + esc(p.name) + '</div><p class="hero-copy">' + esc((p.department||"情报部")+" · "+(p.role||"情报员"))+'<br>' + esc(p.trait || "尚未填写人设") + '</p></div></section><section class="section"><div class="list">' +
+      const d=getData(), p=d.profile, completed=d.work.completed.filter(item=>item.day===d.work.dailyDay && findMission(item.id).kind==="routine");
+      const active=d.work.active&&findMission(d.work.active.id), progress=Math.round(completed.length/availableRoutineIds.length*100);
+      const recent=d.work.completed.slice().reverse().slice(0,3).map(item=>
+        '<div class="timeline-item"><small>第 '+(item.day||"—")+' 班 · '+esc(item.time)+'</small>'+esc(findMission(item.id).title)+' · 已完成</div>'
+      ).join("");
+      const latest=d.work.dailyRecords.length?d.work.dailyRecords[d.work.dailyRecords.length-1]:null;
+      const workStatus=active?"正在处理："+active.title:latest?"上次结算完成 "+latest.completedCount+" / "+latest.assignedCount+" 项":"尚未结束本班";
+      return '<p class="eyebrow">PERSONAL / 个人状态</p><h1>我的</h1><p class="sub">'+esc(clockText(d.work.clock))+' · 第 '+d.work.dailyDay+' 班</p>'+
+        '<section class="section"><div class="hero"><span class="badge blue"><span class="dot"></span> 在职</span><div class="hero-title">'+esc(p.name||"新员工")+'</div><p class="hero-copy">'+esc((p.department||"情报部")+" · "+(p.role||"情报员"))+'<br>'+esc(p.trait||"尚未填写人设")+'</p></div></section>'+
+        '<section class="section"><div class="section-head"><h2>当前状态</h2></div><div class="summary"><div><strong>'+esc(places[d.location].name)+'</strong><small>当前地点</small></div><div><strong>'+esc(active?active.title:"待命")+'</strong><small>当前工作</small></div></div></section>'+
+        '<section class="section"><div class="section-head"><h2>本班表现</h2><span class="section-kicker">'+completed.length+' / '+availableRoutineIds.length+'</span></div><div class="hero"><div class="performance-number">'+completed.length+' 项已完成</div><div class="daily-progress" role="progressbar" aria-label="本班日常工作完成进度" aria-valuenow="'+completed.length+'" aria-valuemin="0" aria-valuemax="'+availableRoutineIds.length+'" style="--progress:'+progress+'%"><span></span></div><p class="hero-copy">'+esc(workStatus)+'</p><button class="button" data-action="task-open" aria-haspopup="dialog" aria-controls="task-drawer">查看工作与记录</button></div></section>'+
+        '<section class="section"><div class="section-head"><h2>近期记录</h2></div>'+(recent?'<div class="timeline">'+recent+'</div>':'<p class="minor">完成的工作会显示在这里。</p>')+'</section>'+
+        '<section class="section"><div class="list">'+row("档案与工具","编辑个人档案、同事记录与资料","detail","archive-settings",'<span class="avatar blue">档</span>')+'</div></section>';
+    }
+    function archiveSettings() {
+      return back("我的")+'<p class="eyebrow">PERSONNEL / 档案与工具</p><h1>档案与工具</h1><p class="sub">个人资料、设定和试玩工具</p><section class="section"><div class="list">'+
         row("员工档案", "查看和修改人设、能力", "detail", "profile", '<span class="avatar blue">档</span>') +
         row("人员记录", "记录同事与彼此的关系", "detail", "people", '<span class="avatar blue">人</span>') +
         row("世界观记录", "记录希望以后让 AI 读取的设定", "detail", "world", '<span class="avatar">设</span>') +
@@ -3059,6 +3124,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         else if (ui.detail==="mission-history") content=missionHistory();
         else if (ui.detail==="work-record") content=workRecordPage();
         else if (ui.detail==="profile") content=profile();
+        else if (ui.detail==="archive-settings") content=archiveSettings();
         else if (ui.detail==="world") content=world();
         else if (ui.detail==="world-notes") content=worldNotes();
         else if (ui.detail==="world-entry") content=worldEntryPage();
@@ -3088,7 +3154,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         else if (ui.detail==="library-group") content=libraryGroupPage();
         else if (ui.detail==="library-pool") content=libraryPoolPage();
         else if (ui.detail==="about") content=about();
-        else content=({today,places:placesPage,messages:messagesPage,archive}[ui.tab])();
+        else content=({today,work:missionsPage,places:placesPage,messages:messagesPage,archive}[ui.tab])();
         const notice=getData().work.volunteer==="offered" && !(ui.tab==="today" && !ui.detail) ? '<div class="feedback" role="status">可申请'+esc(findMission(getData().work.volunteerId).title)+'增援，截止 '+esc(clockText(getData().work.deadline))+'。 <button class="back" data-action="tab" data-value="today">查看</button></div>' : '';
         const chat=ui.tab==="messages" && ui.detail==="message";
         const alerts=urgentNotice(getData()) + notice;
@@ -3130,7 +3196,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const form=document.querySelector("#create-form,#profile-form,#world-form,#world-entry-form,#person-form,#idea-form,#case-form,#staff-note-form,#roster-form,#stats-form");
       if (!form) return false;
       const values=new FormData(form);
-      if (form.id==="create-form") return profileFields.some(([name])=>String(values.get(name)||"").trim()!=="");
+      if (form.id==="create-form") return String(values.get("careerId")||"intelligence")!=="intelligence" ||
+        profileFields.some(([name])=>String(values.get(name)||"").trim()!=="");
       const d=getData();
       if (form.id==="stats-form") {
         const person=statsCharacter(), current=person && characterStats(person);
@@ -3157,7 +3224,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         return personFields.some(([name])=>String(values.get(name)||"").trim()!==(name==="location" && person ? (d.roster.configs["person:"+person.id].defaulted?"":d.roster.configs["person:"+person.id].workplace) : name==="appearance" && person ? personAppearance(person) : (person && person[name])||"")) ||
           !!form.elements.namedItem("workTemplate") && String(values.get("workTemplate")||"")!==((person&&person.workTemplate)||"");
       }
-      return profileFields.some(([name])=>String(values.get(name)||"").trim()!==(d.profile[name]||""));
+      return String(values.get("careerId")||careerTemplate(d).id)!==careerTemplate(d).id ||
+        profileFields.some(([name])=>String(values.get(name)||"").trim()!==(d.profile[name]||""));
     }
     window.addEventListener("beforeunload", function(event) {
       if (hasUnsavedInput() || Object.values(ui.chatDrafts).some(text=>text.trim())) { event.preventDefault(); event.returnValue=""; }
@@ -3500,8 +3568,26 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       }
       else if (action==="mission-start") {
         const d=getData(), m=findMission(value);
-        if (!m || !availableRoutineIds.includes(m.id) || d.work.active || legacyUrgent(d) || d.work.completed.some(item=>item.id===m.id)) return;
-        startMission(d,m); ui.tab="today"; ui.detail=""; ui.result="已领取工作，请前往交接地点。"; save();
+        if (!m || !availableRoutineIds.includes(m.id) || d.work.active || legacyUrgent(d) ||
+            d.work.completed.some(item=>item.id===m.id && item.day===d.work.dailyDay)) return;
+        const fromTaskPage=ui.detail==="missions";
+        startMission(d,m); ui.tab="today"; ui.detail=fromTaskPage?"missions":""; ui.result="工作已开始，请前往交接地点。"; save();
+      }
+      else if (action==="shift-close") {
+        const d=getData(), active=d.work.active && findMission(d.work.active.id);
+        if (active || d.work.paused || legacyUrgent(d) || d.work.mandatory==="offered" || d.work.volunteer==="offered") return;
+        const completed=d.work.completed.filter(item=>item.day===d.work.dailyDay && findMission(item.id).kind==="routine");
+        const record={
+          day:d.work.dailyDay,time:clockText(d.work.clock),completedCount:completed.length,
+          assignedCount:availableRoutineIds.length,taskIds:completed.map(item=>item.id)
+        };
+        d.work.dailyRecords.push(record);
+        d.entries.push({time:"第 "+d.work.dailyDay+" 班 · "+record.time,text:"本班结算：完成 "+record.completedCount+" / "+record.assignedCount+" 项日常工作。"});
+        d.work.dailyDay++;
+        d.work.clock=1200+(d.work.dailyDay-1)*1440;
+        d.work.mandatory="pending"; d.work.volunteer="pending"; d.work.deadline=null; d.work.urgentRemaining=undefined;
+        ui.result="本班已结算：完成 "+record.completedCount+" / "+record.assignedCount+" 项日常工作。";
+        save();
       }
       else if (action==="mission-step") {
         const d=getData(), current=d.work.active;
@@ -3531,7 +3617,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
           current.notes.push(m.choices[current.choice][2]); current.step=4; d.location="transit"; ui.result="现场已交接，队伍开始返程。";
         } else {
           current.notes.push(m.kind==="routine"?m.choices[current.choice][2]:"队伍已返局，后续事项继续跟踪。");
-          d.work.completed.push({id:m.id,time:clockText(d.work.clock+5),notes:current.notes.slice()});
+          d.work.completed.push({id:m.id,time:clockText(d.work.clock+5),day:d.work.dailyDay,notes:current.notes.slice()});
           d.work.active=null;
           if (m.kind==="urgent") d.work.mandatory="done";
           if (m.kind==="volunteer") d.work.volunteer="done";
