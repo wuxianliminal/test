@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101321">
   <meta name="application-name" content="SugarCube">
   <meta name="version" content="2.37.3">
-  <title>异常管控局｜夜班终端 v0.1.1</title>
+  <title>异常管控局｜夜班终端 v0.1.2</title>
   <script>
 
 if(document.head&&document.addEventListener&&document.querySelector&&Object.create&&Object.freeze&&JSON){document.documentElement.setAttribute("data-init", "loading");
@@ -365,7 +365,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     const aiSchema = "acb.ai.v1";
     const aiTaskActions = ["travel","inspect","compare","talk","report","wait"];
     const aiMaterialCategories = ["character","place","object","clue","event"];
-    const ui = { screen: "welcome", tab: "today", detail: "", place: "", message: "", chatDrafts:{}, result: "", sceneNotice:"", feedbackArea:"", noteResult:"", error: "", storageWarning: "", aiDraft:null, aiStatus:"", aiTesting:false, aiImportText:"", aiImportStatus:"", aiTaskDraft:null, aiTaskStatus:"", aiTaskGenerating:false, aiDialogueDraft:null, aiDialogueStatus:"", aiDialogueGenerating:false, aiMaterialDraft:null, aiMaterialStatus:"", aiMaterialGenerating:false, backTab:"today", personId:"", personBack:"people", personDialogBack:"", staffId:"", staffBack:"people", staffDialogBack:"scene", workRecordIndex:-1, workRecordReturn:null, ideaDraft:null, ideaId:"", ideaType:"dream", ideaGenerating:false, ideaGeneration:0, ideaError:"", caseDraft:null, caseId:"", caseType:"random", caseGenerating:false, caseGeneration:0, caseError:"", startDraft:null, libraryBack:"archive", libraryGroup:"", libraryNumber:"", taskReturn:null, mapTarget:"", mapArea:"", mapOverview:true, rosterId:"", rosterDepartment:"", worldEntryId:"" };
+    const ui = { screen: "welcome", tab: "today", detail: "", place: "", message: "", chatDrafts:{}, result: "", sceneNotice:"", feedbackArea:"", noteResult:"", error: "", storageWarning: "", aiDraft:null, aiStatus:"", aiTesting:false, aiImportText:"", aiImportStatus:"", aiTaskDraft:null, aiTaskStatus:"", aiTaskGenerating:false, aiDialogueDraft:null, aiDialogueStatus:"", aiDialogueGenerating:false, aiMaterialDraft:null, aiMaterialStatus:"", aiMaterialGenerating:false, backTab:"today", personId:"", personBack:"people", personDialogBack:"", staffId:"", staffBack:"people", staffDialogBack:"scene", workRecordIndex:-1, workRecordReturn:null, ideaDraft:null, ideaId:"", ideaType:"dream", ideaGenerating:false, ideaGeneration:0, ideaError:"", caseDraft:null, caseId:"", caseType:"random", caseGenerating:false, caseGeneration:0, caseError:"", startDraft:null, libraryBack:"archive", resourcesBack:"archive-settings", libraryGroup:"", libraryNumber:"", taskReturn:null, mapTarget:"", mapArea:"", mapOverview:true, rosterId:"", rosterDepartment:"", worldEntryId:"" };
     const places = {
       lounge:{name:"行动部办公室",kind:"行动部",description:"没有出勤或简报时，队员在这里处理巡逻记录、任务报告和日常安排；每个人都有自己的工位。",people:["值班指派员 · 正在核对巡逻安排"]},
       training:{name:"训练场",kind:"行动部",description:"训练区里传来短促的脚步声，基地武装教官正在带队员进行日常练习。",people:["训练教官 · 正在指导新人","新人队员 · 正在参加训练"]},
@@ -1040,6 +1040,89 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         "消息习惯：根据人物习惯自然选择一条完整消息，或拆成1—3条短消息；标点使用符合人物，不强制每条完整句，也不强制省略标点。"
       ].join("\n");
     }
+    function legacyCoworkerSpeechProfile(character, seed) {
+      const source=character||{}, role=String(source.role||"同事"), name=String(source.name||"角色");
+      const personal=String(source.personality||source.profile||"").trim();
+      const conduct=String(source.style||"").trim();
+      const base=defaultSpeechProfile(source);
+      if (name==="宁岚") return [
+        "角色声音：宁岚。直接、利落，先问清玩家亲眼看见什么，再谈判断；对含糊命令会追问理由，不用冷硬播报腔。",
+        "日常：可以简短、坦率，愿意一起核对；谈到交接时明确区分事实、推测和未确认事项。",
+        "非危机的会议/正式场合：尊重流程但保留直率，提出不同意见时说明具体风险，不把普通分歧说成紧急状况。",
+        "真正危险：先确认队友、出口和禁入边界，再用短句给出行动要点；危险解除后恢复正常语气。",
+        "对新后辈：欢迎追问，鼓励说清观察依据，不因经验不足训斥。对熟悉队友：信任建立在清楚交接上，可以直接指出遗漏。",
+        "消息习惯：通常一条完整短消息；必要时拆成两条，前一条行动重点、后一条补充依据。标点简洁，句末多用句号，强调时才用问号或感叹号。"
+      ].join("\n");
+      if (name==="沈望") return [
+        "角色声音：沈望。热心耐心，善于倾听；容易先替人打抱不平，写作时要保留这一点，同时提醒自己听完各方说法，不抢先定责。",
+        "日常：会先回应对方，再温和追问来源、时间和转述链；常用“我记一下”“这部分我再核对”。",
+        "非危机的会议/正式场合：表达完整、礼貌，依次说明来源和待核实处；不要因工作严肃就变成紧急口令。",
+        "真正危险：先确认现场人员是否安全，再给出最重要的联络/撤离信息；不要在危险解除后继续维持急迫语气。",
+        "对新后辈：耐心解释记录方法，不把错误等同于推卸责任。对熟悉同伴：会直说责任边界，也给对方补充背景的机会。",
+        "消息习惯：倾向先发一句回应，再补一条来源或后续安排；避免长段独白。常用逗号串联思路，结尾多用句号，少用感叹号。"
+      ].join("\n");
+      const presetIndex=Array.isArray(presetPersonnel)?presetPersonnel.findIndex(person=>person.id===seed||person.name===name):-1;
+      const voiceVariants=[
+        "句子短而明确，句号收尾；只在确有疑问时用问号。",
+        "语气温和，常用逗号留出停顿；避免连续感叹号。",
+        "表达克制，先给结论再补依据；少用省略号。",
+        "节奏轻快，可偶尔用破折号补充思路；不把玩笑用于危险指令。",
+        "措辞谨慎，常标注“目前”“还需核实”；标点平实。",
+        "表达坦率，允许自然口语和短句；感叹号只用于真诚的情绪反应。",
+        "善于解释步骤，使用分句和冒号整理重点；不堆砌术语。",
+        "偏安静，回答不主动拉长；必要时用一条简短追问确认对方意思。"
+      ];
+      const voice=voiceVariants[(Math.max(0,presetIndex)+name.length)%voiceVariants.length];
+      return [
+        "角色声音："+name+"，"+role+"。性格依据："+(personal||"以档案中已记录的性格为准")+"。行事依据："+(conduct||"遵循档案经历，不补造已发生的关系或事件")+"。",
+        "日常：像同事自然交流，先回应玩家实际说的话；必要时再补充与"+(conduct||role+"工作")+"有关的一点信息，不复述整份档案。",
+        "会议、值班和其他非生死正式场合：把信息说清楚并尊重流程，但仍保留个人语气；不把严肃、忙碌或开会自动演成危机。",
+        "真正的紧急危险：只有上下文明确有人身风险或紧急出勤时，才优先用短句说明安全、行动和联络重点；风险解除后恢复日常表达。",
+        "对新来的后辈：按性格解释必要背景、给对方提问空间，不假设已经亲近。对熟悉同伴或上级：按实际关系和职务调整称呼、礼貌与亲密程度，不抹掉本人的习惯。",
+        "消息与标点："+voice+" 可以自然发一条完整消息，或拆成1—3条各自有意义的短消息；不为满足条数硬拆，也不每次固定句式。"
+      ].join("\n");
+    }
+    function coworkerSpeechProfile(character, seed) {
+      const source=character||{}, role=String(source.role||"同事"), name=String(source.name||"角色");
+      const presetIndex=Array.isArray(presetPersonnel)?presetPersonnel.findIndex(person=>person.id===seed||person.name===name):-1;
+      const voiceVariants=[
+        "短句明确，句号收尾；只在确有疑问时用问号。",
+        "语气温和，常用逗号留出停顿；避免连续感叹号。",
+        "表达克制，先给结论再补依据；少用省略号。",
+        "节奏轻快，可偶尔用破折号补充思路；不把玩笑用于危险指令。",
+        "措辞谨慎，常标注“目前”“还需核实”；标点平实。",
+        "表达坦率，允许自然口语和短句；感叹号只用于真诚的情绪反应。",
+        "善于解释步骤，使用分句和冒号整理重点；不堆砌术语。",
+        "偏安静，回答不主动拉长；必要时用一条简短追问确认对方意思。",
+        "喜欢无标点的短消息；可以分成“没事”“我一会儿到”这样自然的独立消息，不强行补句号，也不把每次回复都拆成多条。"
+      ];
+      const voice=voiceVariants[(Math.max(0,presetIndex)+name.length)%voiceVariants.length];
+      const roleGuidance=/指派员/.test(role)?
+        "调度时先听完不同判断，再区分已知事实、推测和待确认项；会议里保持正式但不把讨论说成危机。":
+        /外勤成员|基地武装|个体作业员/.test(role)?
+        "行动相关对话才简短确认队伍、边界和撤离条件；日常聊天不必句句像口令，也不以逞强代替判断。":
+        /情报员|线上成员/.test(role)?
+        "核实信息时自然追问来源、时间和是否亲见；明确未知部分，不抢先定性。":
+        /设备师/.test(role)?
+        "谈设备时先说观察到的现象和测试步骤，不把推测当成故障原因，也不建议跳过安全检查。":
+        /医疗专员|培员|评估师/.test(role)?
+        "照护或评估时尊重当事人意愿和隐私；先说明选择，不把沉默或拒绝描述成异常。":
+        /联络员/.test(role)?
+        "对外沟通时语气圆融但守住信息边界；先确认授权，不替当事人承诺。":
+        /管理员|文员/.test(role)?
+        "处理行政事务时把步骤讲清楚；也能自然闲聊，不把每次对话变成通知或表格说明。":
+        /助理/.test(role)?
+        "愿意向前辈请教并确认细节，但不只会复述流程；能按自己的性格回应闲聊。":
+        "按档案中的职责和个人经历回应，不补造没有记录的专业能力。";
+      const legacy=legacyCoworkerSpeechProfile(source,seed);
+      const base=legacy.replace(/。{2,}/g,"。").split("\n")
+        .filter(line=>!line.startsWith("消息习惯：")&&!line.startsWith("消息与标点："));
+      if (name==="宁岚"||name==="沈望") return legacy.replace(/。{2,}/g,"。");
+      return base.concat(
+        "职责差异："+roleGuidance,
+        "消息与标点："+voice+" 可以自然发一条完整消息，或拆成1—3条各自有意义的短消息；遵循人物节奏，不为凑条数硬拆。"
+      ).join("\n");
+    }
     const pick = list => list[Math.floor(Math.random()*list.length)];
     function weightedPick(options) {
       const choices=options.map(option=>({
@@ -1074,9 +1157,17 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       };
       return weightedPick(collect(sourceValues,"source").concat(collect(gameValues,"game")));
     }
-    function randomIdentity(humanOnly) {
-      const identities=fullPools.npc["10"].filter(identity=>!humanOnly || identity!=="映格者");
-      return sourceWeightedPick(identities);
+    function identityForUnit(sample) {
+      const options=Object.entries(identityWeights), total=options.reduce((sum,entry)=>sum+entry[1],0);
+      let point=Math.max(0,Math.min(1-Number.EPSILON,Number(sample)||0))*total;
+      for (const [identity,weight] of options) {
+        point-=weight;
+        if (point<0) return identity;
+      }
+      return options[0][0];
+    }
+    function randomIdentity() {
+      return identityForUnit(Math.random());
     }
     function resolveReferences(value, group) {
       const cache={};
@@ -1281,6 +1372,31 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         prefix+pick(fullPools.dream["6"])+pick(fullPools.dream["7"])+connector+pick(fullPools.dream["8"])+"。";
       return {location,description,ending:pick(fullPools.dream["4"]).replace(/\[USER\]/g,()=>subject)};
     }
+    const crossingMotifs=[
+      {name:"回声",dream:"所有回声都比原声晚三秒；若有人在回声结束前回应，站台的出口会向声源移动。",ability:"听见近处声音的回声并判断其大致方向，不能辨认被遮挡的内容；每次使用会暂时混淆本人刚说过的话。",lost:"一枚裂纹音叉，敲击后只会在三秒后响起，并总把持有人引向异梦中的声源。"},
+      {name:"雨线",dream:"雨只会落在离开过的人身上；沿着同一滴雨形成的水线返回，才能找到醒来的方向。",ability:"短暂看清近处雨滴或水迹指向的连续路径，不能创造或改变水流；离开水迹范围后方向感会变差。",lost:"一把缺一根伞骨的旧伞，伞沿留下的水线总朝向梦里的出口，也可能指向错误的旧路线。"},
+      {name:"刻度",dream:"房间内所有钟表每经过一扇门就慢一格；重复校准只会让门后的时间差扩大。",ability:"触碰物件时感知它最近一次明显状态变化的大致先后顺序，不能得知具体日期或原因；过度使用会短暂失去时间感。",lost:"一只停在不同刻度的怀表，指针变化与异梦中门后的钟差一致，但无法单独证明哪一处时间正确。"},
+      {name:"门缝",dream:"门后空间会沿着最窄的缝隙延伸；越用力推门，通路越远，只有保持原宽度才可返回。",ability:"短暂感知视线内狭窄通道是否连续，不能看见通道另一端或穿透实体；使用后会对距离估计不准。",lost:"一枚弯曲的门闩，只能卡住与梦中同宽的门缝；放大或缩小间隙都会失效。"}
+    ];
+    function crossingProfilePackage(subject) {
+      const motif=pick(crossingMotifs), dream=dreamInspiration(subject);
+      dream.description+="\n\n贯穿规则（"+motif.name+"）："+motif.dream;
+      return {
+        motif:motif.name,
+        dream:dream,
+        ability:"【"+motif.name+"主题】"+motif.ability,
+        lost:"【"+motif.name+"主题失物】"+motif.lost+" 来源尚不确定；目前可观察到的效应不等于已确认的实体意图。它与异梦规则同源，是否由同一异常机制造成仍待核实。"
+      };
+    }
+    function ensureMinorCustodyHistory(character) {
+      const age=Number.parseInt(String(character&&character.age||""),10);
+      if (!Number.isFinite(age) || age>=18 ||
+          /未成年|未成年人|监护人|照护|教育|孤儿/.test(String(character&&character.history||""))) return;
+      const context=character&&character.identity==="跨越者"?
+        "未成年人跨越者：在相关事件后由管理局安排专门照护与适龄教育，训练以保护、学习及自愿参与为先，不承担普通成人值勤。":
+        "未成年收容背景：一场与该事件相关的意外中失去监护人，随后由管理局接入照护与教育；此档案不赋予跨越者身份或异能。";
+      character.history=[String(character&&character.history||"").trim(),context].filter(Boolean).join("\n\n");
+    }
     function lostEntityInspiration(subject, location, profileCreation) {
       const biologicalMaterials=new Set(["普通生物","热带植物","花卉","水生植物","干枯植物","植物","灌木","藤蔓","杂草","荆棘","血液","血肉","人体组织","骨骼","肉食","羽毛","腐烂"]);
       let abilityClue="";
@@ -1419,19 +1535,22 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function rollProfile() {
       const age=pick(fullPools.npc["2"]), gender=pick(["男性","女性"]);
-      const identity=randomIdentity(false), crosser=identity==="跨越者", resident=identity==="映格者", minor=resident||Number(age)<18;
-      const dream=crosser?dreamInspiration("你"):null, personality=personalityInspiration();
+      const identity=randomIdentity(false), crosser=identity==="跨越者", minor=Number.parseInt(age,10)<18;
+      const packageData=crosser?crossingProfilePackage("你"):null, personality=personalityInspiration();
       const personal=personalTrait(minor);
       const numbers=["力量","敏捷","感知","耐力","体质","现实强度","社会","道德","进攻","敏感","稳定"];
-      return {
-        name:"新员工",gender:gender,age:resident?"":age,species:resident?"次生物":"人类",identity:identity,isTransgressor:crosser,
-        appearance:resident?"":humanAppearance(age,gender),
+      const profile={
+        name:"新员工",gender:gender,age:age,species:"人类",identity:identity,isTransgressor:crosser,
+        appearance:humanAppearance(age,gender),
         trait:personality.trait,style:personality.style,speech_profile:defaultSpeechProfile({trait:personality.trait,style:personality.style}),
         features:[personal].concat(npcFeatures(minor,3,[personal])).map(feature=>feature.text).join("；"),
-        ability:crosser?abilityInspiration():"",
-        dream:dream?dream.description:"",lost:dream?lostEntityInspiration("该角色",dream.location,true):"",dreamEnding:dream?dream.ending:"",
+        history:"",
+        ability:packageData?packageData.ability:"",
+        dream:packageData?packageData.dream.description:"",lost:packageData?packageData.lost:"",dreamEnding:packageData?packageData.dream.ending:"",
         stats:numbers.map(name=>name+" "+(1+Math.floor(Math.random()*10))).join(" · ")
       };
+      ensureMinorCustodyHistory(profile);
+      return profile;
     }
     const makeId = () => Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
     const findPerson = id => getData().people.find(person=>person.id===id);
@@ -1503,7 +1622,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       }
       if (generator==="human-npc") {
         const result=rollProfile(), age=Number(result.age)||18;
-        return {text:result.appearance+"\n"+result.trait,age:age,gender:result.gender,
+        return {text:result.appearance+"\n"+result.trait,age:age,gender:result.gender,identity:result.identity,species:result.species,
+          history:result.history,ability:result.ability,dream:result.dream,lost:result.lost,
           appearance:result.appearance,personality:result.trait,style:result.style,traits:result.features,stats:result.stats};
       }
       if (generator==="npc") {
@@ -1570,14 +1690,17 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       intelligence: {id:"intelligence",name:"情报部 · 情报员",department:"情报部",role:"情报员",location:"info",urgent:false,caseAccess:false,fieldWork:false},
       operations: {id:"operations",name:"行动部 · 外勤成员",department:"行动部",role:"外勤成员",location:"lounge",urgent:true,caseAccess:true,fieldWork:true}
     };
-    const isTransgressor = profile => !!(profile && (profile.isTransgressor===true ||
+    const identityWeights={"稳定者":5,"映格者":2,"跨越者":4,"锚点":0.05};
+    const isTransgressor = profile => !!(profile && (profile.identity==="映格者" || profile.identity==="锚点" ? false :
+      profile.identity==="跨越者" ? true : profile.isTransgressor===true ||
       profile.isTransgressor===undefined && (profile.careerId==="transgressor" || profile.identity==="跨越者" ||
         profile.department==="跨越者" || profile.role==="下沉作业员")));
     function migrateCareerProfile(profile) {
       if (!profile || typeof profile!=="object") return profile;
       const oldTransgressor=profile.careerId==="transgressor" || profile.department==="跨越者" || profile.role==="下沉作业员";
       if (profile.isTransgressor===undefined) profile.isTransgressor=oldTransgressor || profile.identity==="跨越者";
-      if (profile.isTransgressor) profile.identity="跨越者";
+      if (profile.identity==="映格者" || profile.identity==="锚点") profile.isTransgressor=false;
+      else if (profile.isTransgressor) profile.identity="跨越者";
       else if (profile.identity==="跨越者") profile.identity="稳定者";
       if (oldTransgressor) {
         if (!profile.department || profile.department==="跨越者") profile.department="情报部";
@@ -1658,8 +1781,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         !!record.title.trim() && !!record.eventType.trim() && !!record.priority.trim();
     }
     const materialRefinementSpecs={
-      profile:{category:"character",fields:["姓名","部门","职位","外貌","性格","经历","与玩家的关系","说话方式"],
-        guidance:"人物档案：结合素材与相关关系补全姓名、职业、外貌、性格和经历；说话方式必须生成可编辑的 speech_profile，具体说明日常、非生死的正式场合、真正紧急危险、对新后辈与熟悉同伴/上级的表达，以及短消息和标点习惯。不要把正式场合误写成危机，也不要把关系或经历写成已知事实。"},
+      profile:{category:"character",fields:["姓名","年龄","生物种类","身份类别","部门","职位","外貌","性格","经历","与玩家的关系","说话方式"],
+        guidance:"人物档案：清楚区分生物种类（人类/非人）与身份类别（稳定者/映格者/跨越者/锚点）；映格者当前按稳定者处理，锚点当前也不默认跨越。若未成年，经历必须写明适龄照护/教育缘由：跨越者由管理局特别照护与教育；其他身份应有相关事件后失去监护人并由管理局接管照护的说明，且不得赋予跨越者专属机制。说话方式必须生成可编辑的 speech_profile，具体说明日常、非生死的正式场合、真正紧急危险、对新后辈与熟悉同伴/上级的表达，以及短消息和标点习惯。不要把正式场合误写成危机，也不要把关系或经历写成已知事实。"},
       nonhuman:{category:"character",fields:["名称","形态","外观","行为","活动规则","威胁与边界","沟通或接触方式","限制"],
         guidance:"非人角色：写清形态、可观察行为、活动规则、威胁边界、可行的沟通/接触方式与限制；区分观察事实和推测，不默认有敌意或可交流。"},
       dream:{category:"event",fields:["场景","空间结构","进入与离开","运行规则","威胁","线索","可能结果"],
@@ -1675,7 +1798,9 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       object:{category:"object",fields:["物件身份","外观与状态","可观察效果","触发条件","使用限制","代价或风险","保管与交接"],
         guidance:"物件：描述身份、外观、可观察效果、触发条件、限制、使用风险和保管交接；不要仅凭外观断言来源或功能。"},
       clue:{category:"clue",fields:["线索内容","发现来源","可复核方式","支持的判断","尚不能证明","后续调查方向"],
-        guidance:"线索：写明原始内容和来源、如何复核、它能支持什么判断、不能证明什么以及下一步调查方向；保留证据不确定性。"}
+        guidance:"线索：写明原始内容和来源、如何复核、它能支持什么判断、不能证明什么以及下一步调查方向；保留证据不确定性。"},
+      lost:{category:"object",fields:["失物名称","来源","观察到的特征","效应与限制","与异梦/主体的关系","不确定之处"],
+        guidance:"失物/失落实体：分别记录来源（亲历、转交或推测）、可直接观察的形态与行为、效应触发条件和明确限制、与主体/异梦的关联，以及尚未验证的解释。不得把推测写成事实，也不得把失物效果当成人物异能。"}
     };
     function validMaterialFields(kind,category,fields) {
       const spec=materialRefinementSpecs[kind];
@@ -1762,10 +1887,53 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       if (typeof content==="string") return content;
       if (Array.isArray(content)) {
         const parts=content.map(part=>typeof part==="string"?part:
-          part&&typeof part.text==="string"?part.text:"").filter(Boolean);
-        if (parts.length) return parts.join("\n");
+          part&&typeof part.text==="string"&&(!part.type||["text","output_text"].includes(part.type))?part.text:"").filter(Boolean);
+        return parts.join("\n");
       }
       throw new Error("AI 服务已响应，但返回格式不是预期的 OpenAI 兼容格式。");
+    }
+    function hasReasoningContent(message) {
+      const hasValue=value=>typeof value==="string"?!!value.trim():
+        Array.isArray(value)?value.length>0:value&&typeof value==="object"?Object.keys(value).length>0:false;
+      return hasValue(message.reasoning_content) || hasValue(message.reasoning) ||
+        Array.isArray(message.content)&&message.content.some(part=>
+          part&&typeof part==="object"&&["reasoning","thinking"].includes(String(part.type||"").toLowerCase()));
+    }
+    function completionContentText(result) {
+      const choice=result&&Array.isArray(result.choices)&&result.choices[0];
+      if (!choice) {
+        if (result&&result.error) throw new Error("AI 服务返回了错误，但没有可读取的 Chat Completions 结果。");
+        throw new Error("AI 服务响应结构不受支持；请使用兼容 Chat Completions 的接口。");
+      }
+      const message=choice.message;
+      if (!message || typeof message!=="object") {
+        if (choice.finish_reason==="tool_calls") throw new Error("AI 只返回了工具调用，没有最终文本；请关闭工具调用或使用支持直接文本回复的模型。");
+        throw new Error("AI 返回结构缺少 assistant message；请检查接口是否兼容 Chat Completions。");
+      }
+      if (message.refusal || choice.finish_reason==="content_filter") {
+        throw new Error("AI 拒绝生成或内容被服务过滤；请调整素材请求后重试。");
+      }
+      if (choice.finish_reason==="tool_calls" || Array.isArray(message.tool_calls)&&message.tool_calls.length) {
+        throw new Error("AI 只返回了工具调用，没有最终文本；请关闭工具调用或使用支持直接文本回复的模型。");
+      }
+      if (choice.finish_reason==="length") {
+        throw new Error("AI 输出达到长度上限，JSON 可能被截断；请提高模型输出上限，或缩短素材/上下文后重试。");
+      }
+      const content=message.content;
+      if (typeof content!=="string" && !Array.isArray(content)) {
+        throw new Error("AI 服务已响应，但 message.content 不是可读取的文本格式；请使用兼容 Chat Completions 的模型。");
+      }
+      const finalText=responseContentText(content);
+      if (!finalText.trim()) {
+        if (hasReasoningContent(message)) {
+          throw new Error("AI 只返回了隐藏推理内容，没有最终答案；为保护推理隐私不会读取或展示该内容。请改用会返回最终文本的模型。");
+        }
+        if (Array.isArray(content) && content.length) {
+          throw new Error("AI 返回的内容区块不含可读取的最终文本；请使用支持文本回复的模型。");
+        }
+        throw new Error("AI 成功响应但最终文本为空；请检查模型是否返回 message.content，或更换支持文本输出的模型。");
+      }
+      return finalText;
     }
     function extractAiJson(raw) {
       if (typeof raw!=="string" || !raw.trim()) throw new Error("AI 没有返回可读取的文本。");
@@ -1794,7 +1962,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
           }
         }
       }
-      if (!candidates.length) throw new Error("没有找到完整的 JSON 对象。请复制 AI 返回的完整内容。");
+      if (!candidates.length) throw new Error("AI 返回了非空文本，但其中没有完整 JSON 对象；请确认模型按要求只返回 JSON。");
       let parseError=null;
       for (const candidate of candidates) {
         try { return JSON.parse(candidate); }
@@ -1823,7 +1991,88 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
           response.payload.is_transgressor!==isTransgressor(d.profile)) throw new Error("任务的跨越者身份与当前档案不一致。");
       return {schema:aiSchema,type:response.type,context_refs:Array.from(new Set(response.context_refs)),payload:response.payload};
     }
+    function materialExample(kind) {
+      const examples={
+        profile:{title:"许澄 · 情报员人物档案",fields:[
+          ["姓名","许澄"],["年龄","27岁"],["生物种类","人类"],["身份类别","稳定者"],["部门","情报部"],["职位","情报员"],
+          ["外貌","深棕低马尾，常穿便于行动的素色衬衫；随身带细发夹和纸质便签。"],
+          ["性格","细致谨慎，擅长记住谈话中的小变化；遇到矛盾信息会先追问来源，不急着判断说话者动机。"],
+          ["经历","曾在旧案复核中发现转述时间与原始记录不符，此后习惯把亲见、转述和推测分开登记；这段经历不代表她已掌握当前事件真相。"],
+          ["与玩家的关系","同一班次的工作搭档，愿意协助核对资料；尚未建立私交，不预设信任或亲密关系。"],
+          ["说话方式","日常：先回应问题，再补充一条可核对的信息，语气安静、谨慎。会议或一般正式场合：完整说明来源、时间和待核实处，不把开会当成紧急状况。真正出现人身危险时：先给出安全与联络要点，短句直说；风险解除后恢复平常节奏。对新后辈：耐心解释记录方法，鼓励继续提问，不替对方下结论。对熟悉同伴或上级：按实际信任与职务调整称呼，可直接指出证据缺口但不替对方揣测动机。消息习惯：通常一条完整短消息，必要时拆成“已确认”和“待核实”两条；句号为主，少用感叹号，保留自然停顿。"]
+        ]},
+        nonhuman:{title:"档案室的回声蜥",fields:[
+          ["名称","档案室的回声蜥"],["形态","约三十厘米长，身体像半透明的灰褐色蜥蜴，背脊有一列薄片状突起。"],["外观","在侧光下能看见薄片边缘轻微振动；没有发现稳定的眼部反光，皮肤表面无明显伤口。"],
+          ["行为","通常贴墙缓慢移动；听到短促敲击后会停下，并朝声音最后一次反射的位置转头。未观察到主动追逐人员。"],["活动规则","目前只在档案室关闭主灯后出现；连续敲击三次会使其改变方向，规则仍需重复观察。"],
+          ["威胁与边界","未确认攻击行为；靠近时可能造成短暂方向误判。不要因其朝向某人就推断敌意。"],["沟通或接触方式","先保持距离，用单次轻敲观察反应；避免多人同时发声，以免无法区分刺激来源。"],
+          ["限制","当前记录只覆盖档案室两次夜班；无法确认其是否能离开房间或识别说话内容。"]
+        ]},
+        dream:{title:"末班广播的旧站台",fields:[
+          ["场景","细雨中的旧站台只有一盏暖黄灯，铁轨向两侧延伸，远处每隔几分钟传来列车声，却看不到车身。"],
+          ["空间结构","走入站房会从另一端回到候车棚；站牌背后有一条可见尽头的窄廊。空间闭环目前仅由一名梦者报告。"],
+          ["进入与离开","入口出现在梦者熟悉的候车地点。站牌背面写有手绘末班时间；同行者复述后灯光范围内出现返回通道，但尚未验证是否为普遍规律。"],
+          ["运行规则","广播报出不存在的站名时，站台钟会倒退一分钟；离开灯光范围后雨声会盖过同行者的声音。"],
+          ["威胁","没有确认实体。追逐列车声可能导致方向迷失，不能据此认定站台主动攻击。"],["线索","站房内有三张日期不同、却标注同一班列车的时刻表；可比对墨迹和钟表倒退时段。"],
+          ["可能结果","验证广播与时钟关系后，可尝试按末班时间撤回候车棚；未验证前追向轨道可能使队伍分散。"]
+        ]},
+        ability:{title:"短时回声定位",fields:[
+          ["能力效果","跨越者可辨认近处一段声音的主要反射方向，帮助判断空旷走廊或房间的大致结构。"],
+          ["触发条件","需要本人清醒并听见原始声音；持续专注数秒后才能形成方向判断。"],["作用范围","约同一房间或相邻短走廊，隔墙、强噪声或多人同时说话会显著降低可靠性。"],
+          ["明确限制","不能听清被遮挡的谈话、识别说话者，也不能确认回声产生原因；无声目标无法探测。"],["代价","连续使用后会出现短时耳鸣和对自身语音的定位混淆。"],
+          ["反制或规避","使用普通声学设备复核；现场人员可停止交谈、单次敲击以减少混响来源。"]
+        ]},
+        event:{title:"监控记录时间偏移",fields:[
+          ["事件经过","夜班复核时发现一段走廊画面的播放器时间比值班日志晚约四分钟；目前只确认显示时间不同，未确认发生现实异常。"],
+          ["时间线","21:12收到线上成员提醒；21:18取得原始副本；21:24发现导出文件的时区字段缺失。具体设备时钟仍待核验。"],
+          ["涉及人员","线上成员提交提醒，监控室保管原始副本，情报部负责核对日志；暂无人员失联或受伤报告。"],
+          ["已知证据","有一份原始视频、一份导出副本和两条值班日志；需保留文件校验值与交接时间。"],["调查阶段","初步复核，尚未询问设备维护员，也未比对备用时钟。"],
+          ["分支与触发条件","若原始画面与备用时钟一致，追查导出设置；若原始文件本身有偏移，暂停依赖其时间定位并请设备组校准。"],
+          ["可能结果","可确认是导出设置、设备时钟或仍未解释的异常；任何结论都需附上可复核证据。"]
+        ]},
+        case:{title:"城郊仓储区的重复报时",fields:[
+          ["事件经过","仓储区值班人员报告，同一段广播在相隔数分钟后重复播放；外围巡逻未发现明显设备损坏。"],
+          ["初始情报","仅收到一名值班人员口述，广播内容和准确时间尚未独立核实；目前无失联或受困报告。"],
+          ["现场与人员","入口可从东侧道路进入；夜班人员仍在岗，已要求保持通道畅通并避免单独进入封闭库房。"],
+          ["证据","待调取广播主机日志与现场录音；口述报告只能作为调查线索，不能证明异常来源。"],["调查阶段","外围信息收集，尚未完成设备检查和第二名目击者访谈。"],
+          ["分支与触发条件","若日志显示定时重复，检查排程与时钟；若日志无对应记录且录音可复现，安排设备组与现场人员共同复核。"],
+          ["可能结果","可排除常规排程、确认设备故障或保留未解释现象；不预设实体或唯一结局。"]
+        ]},
+        place:{title:"收容翼安静会谈室",fields:[
+          ["地点用途","用于住客自愿会谈、短暂休息与照护交接；不是审讯室，也不应默认进入者需要被约束。"],
+          ["空间布局","入口在走廊东侧，门内左侧为两把椅子和圆桌，右侧有可调光灯；靠北墙设有可开启的内窗。"],
+          ["出入口与路线","主要出口为东侧走廊门；内窗通向相邻休息区但平时关闭。搬运设备需预留圆桌与门之间的直线通道。"],
+          ["环境规则","照明与门窗状态可由会谈者提出调整；记录设备需在开始前说明用途并征得同意。"],["风险","门外交接声可能打断谈话；不应把住客暂时沉默视为拒绝或异常。"],
+          ["可发现线索","门边有一张当班交接卡，记录房间设备状态与最近清洁时间；卡片不记录会谈内容。"],["人员活动","培员通常在门外待命，除非获得同意或出现明确安全风险，不主动打断会谈。"]
+        ]},
+        object:{title:"编号未明的黄铜钥匙",fields:[
+          ["物件身份","来源登记为旧案移交物，编号标签脱落；暂不确认它对应哪扇门。"],["外观与状态","黄铜色短柄钥匙，齿部有两处磨损，环上残留一小段蓝色棉线。"],
+          ["可观察效果","在两次记录中靠近站牌背面时出现轻微振动；尚未观察到开锁或其他效果。"],["触发条件","振动只在靠近站牌时被报告，距离、方向与环境条件尚未控制。"],
+          ["使用限制","未完成来源核验前不用于尝试开锁；避免与其他遗失物混放。"],["代价或风险","无已确认影响；若把振动当成定位结论，可能误导现场搜索。"],["保管与交接","装入单独透明证物袋，记录经手人、时间及站牌测试条件。"]
+        ]},
+        clue:{title:"同一广播的两种时间戳",fields:[
+          ["线索内容","录音文件显示创建于21:14，交接簿记为21:18收到；两者相差四分钟。"],["发现来源","情报员在复核监控室提交的原始录音与值班簿时发现。"],
+          ["可复核方式","检查原始文件元数据、设备时区设置和纸质交接记录；确认录音是否经过导出或转码。"],["支持的判断","说明文件时间与登记时间不同，需要核对各自的时间来源。"],
+          ["尚不能证明","不能单独证明时间异常、伪造记录或任何人员故意修改文件。"],["后续调查方向","联系监控室确认设备时钟，保留原始文件校验值，并询问录音交接流程。"]
+        ]},
+        lost:{title:"总慢一格的旧怀表",fields:[
+          ["失物名称","总慢一格的旧怀表"],["来源","由梦者在异梦醒来后发现于床边；尚未确认是否随梦带出或原本属于个人物品。"],
+          ["观察到的特征","银色表壳有细小划痕，分针每次跨过刻度时会停顿；表盘背面刻着一段无法辨认的旧编号。"],
+          ["效应与限制","靠近异梦站牌时，怀表会比墙钟慢约一分钟；离开后差异逐渐消失。只有两次记录，不能视作可靠计时器。"],
+          ["与异梦/主体的关系","梦者报告站台广播响起时怀表也会停顿；这一关联提示两者可能共享时间主题，但尚未证明因果。"],
+          ["不确定之处","编号来源、表的所有权、停顿机制与异梦规则均未确认；不要据此推断怀表有意引导梦者。"]
+        ]}
+      };
+      const example=examples[kind];
+      if (!example || !materialRefinementSpecs[kind]) return null;
+      return {schema:aiSchema,type:"material_detail",context_refs:["lore-162","lore-186"],
+        payload:{title:example.title,material_kind:kind,category:materialRefinementSpecs[kind].category,
+          fields:example.fields.map(([name,value])=>({name:name,value:value}))}};
+    }
     function aiSample(type) {
+      if (String(type).startsWith("material:")) {
+        const example=materialExample(String(type).slice("material:".length));
+        return example?JSON.stringify(example,null,2):"";
+      }
       const samples={
         dialogue_reply:{
           schema:aiSchema,type:"dialogue_reply",context_refs:["lore-162","lore-186"],
@@ -2093,8 +2342,12 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     function preparedPresetPerson(person) {
       const prepared=Object.assign({preset:true},person);
       prepared.appearance=personAppearance(prepared);
+      prepared.speech_profile=String(person.speech_profile||"").trim()||coworkerSpeechProfile(prepared,person.id);
       ["hairColor","eyeColor","hairstyle"].forEach(field=>{delete prepared[field];});
       return prepared;
+    }
+    function initialStaffSpeechProfiles() {
+      return Object.fromEntries(Object.entries(staff).map(([id,person])=>[id,coworkerSpeechProfile(person,id)]));
     }
     const rosterDuties = {
       "外勤成员":[["确认巡逻安排","actionHall"],["检查出勤装备","gear"],["参加训练","training"],["整理巡逻交接记录","lounge"],["复盘近期行动","actionHall"]],
@@ -2426,7 +2679,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const renderField=([name,label,short])=>'<div class="field"><label for="'+prefix+'-'+name+'">'+label+'</label>'+
         (short?'<input id="'+prefix+'-'+name+'" name="'+name+'" maxlength="'+(name==="name"?24:100)+'"'+(name==="name"?' required':'')+' value="'+esc(profile[name]||"")+'">' :
         '<textarea id="'+prefix+'-'+name+'" name="'+name+'" maxlength="3000">'+esc(profile[name]||"")+'</textarea>')+
-        (name==="dreamEnding"?'<small>仅供参考，不会自动发生。</small>':name==="stats"?'<small>原文保留；属性图可在入职后单独编辑。</small>':'')+'</div>';
+        (name==="identity"?'<small>类别：稳定者×5、映格者×2（按稳定者处理）、跨越者×4、锚点×0.05。与生物种类（人类/非人）分开；映格者与锚点目前没有跨越者机制。</small>':
+          name==="dreamEnding"?'<small>仅供参考，不会自动发生。</small>':name==="stats"?'<small>原文保留；属性图可在入职后单独编辑。</small>':'')+'</div>';
       const fields=new Map(profileFields.map(field=>[field[0],field])), output=[];
       const toggle=(key,label,names,checked)=>optionalFields(prefix+"-"+key,label,names.map(name=>renderField(fields.get(name))).join(""),checked);
       profileFields.forEach(field=>{
@@ -2444,7 +2698,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     function freshData(profile) {
       applyCareerProfile(profile);
       return {
-        version:1, profile:Object.assign({},profile), world:"", worldEntries:defaultWorldEntries.map(entry=>Object.assign({},entry)), worldRevision:2, worldReview:[], stage:0, location:careerTemplates[profile.careerId].location, people:presetPersonnel.map(preparedPresetPerson), presetPersonnelVersion:5, ideas:[], cases:[], aiImports:[], aiTasks:[], sceneLog:[], work:freshWork(),
+        version:1, profile:Object.assign({},profile), world:"", worldEntries:defaultWorldEntries.map(entry=>Object.assign({},entry)), worldRevision:2, worldReview:[], stage:0, location:careerTemplates[profile.careerId].location, people:presetPersonnel.map(preparedPresetPerson), presetPersonnelVersion:7, staffSpeechProfiles:initialStaffSpeechProfiles(), ideas:[], cases:[], aiImports:[], aiTasks:[], sceneLog:[], work:freshWork(),
         read:{}, entries:[], messages:[
           { id:"m1", thread:"group:duty", from:"值班指派员", channel:"情报部 · 值班群", time:"20:00", text:"夜班交接已开始。先核对监控室转来的线索来源和时间，再决定是否需要联系线人或调阅旧案。" },
           { id:"m2", from:"线上成员", channel:"情报部 · 工作交接", time:"20:05", text:"工位上放着一份待核实记录；原始监控副本仍由监控室保管，未确认部分我已单独标出。" }
@@ -2464,7 +2718,16 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         if (data.people === undefined) data.people=[];
         if (!String(data.profile.speech_profile||"").trim()) data.profile.speech_profile=defaultSpeechProfile(data.profile);
         data.people.forEach(person=>{
-          if (person && typeof person==="object" && !String(person.speech_profile||"").trim()) person.speech_profile=defaultSpeechProfile(person);
+          if (!person || typeof person!=="object") return;
+          if (!String(person.speech_profile||"").trim()) person.speech_profile=defaultSpeechProfile(person);
+          if (person.identity==="映格者" || person.identity==="锚点") person.isTransgressor=false;
+          else if (person.identity==="跨越者") person.isTransgressor=true;
+        });
+        if (!data.staffSpeechProfiles || typeof data.staffSpeechProfiles!=="object" || Array.isArray(data.staffSpeechProfiles)) data.staffSpeechProfiles={};
+        Object.entries(staff).forEach(([id,person])=>{
+          if (typeof data.staffSpeechProfiles[id]!=="string" || !data.staffSpeechProfiles[id].trim()) {
+            data.staffSpeechProfiles[id]=coworkerSpeechProfile(person,id);
+          }
         });
         if (data.ideas === undefined) data.ideas=[];
         if (data.cases === undefined) data.cases=[];
@@ -2482,7 +2745,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         });
         if (data.sceneLog === undefined) data.sceneLog=[];
         if (data.presetPersonnelVersion===undefined) data.presetPersonnelVersion=0;
-        if (![0,1,2,3,4,5].includes(data.presetPersonnelVersion)) throw new Error("预设人员版本不受支持");
+        if (![0,1,2,3,4,5,6,7].includes(data.presetPersonnelVersion)) throw new Error("预设人员版本不受支持");
         if (data.presetPersonnelVersion<1 && Array.isArray(data.people)) {
           presetPersonnel.forEach(person=>{
             const exists=data.people.some(existing=>existing && (existing.id===person.id ||
@@ -2552,7 +2815,39 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
           });
           data.presetPersonnelVersion=5;
         }
-        if (data.presetPersonnelVersion!==5) throw new Error("预设人员版本不受支持");
+        if (data.presetPersonnelVersion<6) {
+          data.people.forEach(person=>{
+            if (!person || typeof person!=="object" || person.preset!==true) return;
+            const preset=presetPersonnel.find(item=>item.id===person.id ||
+              item.name===person.name && item.department===person.department && item.role===person.role);
+            if (!preset) return;
+            const generic=defaultSpeechProfile(person);
+            if (!String(person.speech_profile||"").trim() || person.speech_profile===generic) {
+              person.speech_profile=coworkerSpeechProfile(person,preset.id);
+            }
+          });
+          data.presetPersonnelVersion=6;
+        }
+        if (data.presetPersonnelVersion<7) {
+          Object.entries(staff).forEach(([id,person])=>{
+            const previous=legacyCoworkerSpeechProfile(person,id);
+            if (!String(data.staffSpeechProfiles[id]||"").trim() || data.staffSpeechProfiles[id]===previous) {
+              data.staffSpeechProfiles[id]=coworkerSpeechProfile(person,id);
+            }
+          });
+          data.people.forEach(person=>{
+            if (!person || typeof person!=="object" || person.preset!==true) return;
+            const preset=presetPersonnel.find(item=>item.id===person.id ||
+              item.name===person.name && item.department===person.department && item.role===person.role);
+            if (!preset) return;
+            const previous=legacyCoworkerSpeechProfile(person,preset.id), generic=defaultSpeechProfile(person);
+            if (!String(person.speech_profile||"").trim() || person.speech_profile===generic || person.speech_profile===previous) {
+              person.speech_profile=coworkerSpeechProfile(person,preset.id);
+            }
+          });
+          data.presetPersonnelVersion=7;
+        }
+        if (data.presetPersonnelVersion!==7) throw new Error("预设人员版本不受支持");
         const hasWorldEntries=data.worldEntries!==undefined;
         if (!hasWorldEntries) data.worldEntries=defaultWorldEntries.map(entry=>Object.assign({},entry));
         if (data.world === undefined) data.world="";
@@ -2736,15 +3031,15 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
           let result=null;
           try { result=JSON.parse(text); } catch (_) {}
           if (!response.ok) throw new Error(redactAiSecret(result&&result.error&&result.error.message,apiKey) || "服务返回错误（HTTP "+response.status+"）。");
-          const reply=result&&result.choices&&result.choices[0]&&result.choices[0].message&&result.choices[0].message.content;
-          if (typeof reply!=="string") throw new Error("服务已响应，但返回格式不是预期的 OpenAI 兼容格式。");
+          const reply=completionContentText(result);
           ui.aiStatus="连接成功："+redactAiSecret(reply,apiKey).trim().slice(0,80);
         } finally {
           window.clearTimeout(timeout);
         }
       } catch (error) {
-        ui.aiStatus=error.name==="AbortError"?"连接超时，请检查网络后重试。":error instanceof TypeError?
+        const message=error.name==="AbortError"?"连接超时，请检查网络后重试。":error instanceof TypeError?
           "连接失败，可能是网络或浏览器跨域限制；请检查 API 地址。":error.message;
+        ui.aiStatus=redactAiSecret(message,apiKey);
       } finally {
         ui.aiTesting=false; render();
       }
@@ -2770,8 +3065,13 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         d.work.relationships[String(target.id).slice(6)]:
         target&&target.id&&d.work.relationships[target.id] || null;
       const targetContext=target?{
-        id:target.id,name:target.name,department:target.department,role:target.role,identity:target.identity,
-        personality:target.personality||target.profile,style:target.style,speech_profile:target.speech_profile||defaultSpeechProfile(target),
+        id:target.id,name:target.name,department:target.department,role:target.role,gender:target.gender,age:target.age,
+        species:target.species,identity:target.identity,appearance:String(target.appearance||"").slice(0,1200),
+        personality:target.personality||target.profile,traits:String(target.traits||"").slice(0,1200),
+        style:String(target.style||"").slice(0,1200),history:String(target.history||"").slice(0,1800),
+        ability:String(target.ability||"").slice(0,1000),resident_ability:String(target.residentAbility||"").slice(0,1000),
+        dream:String(target.dream||"").slice(0,1000),lost:String(target.lost||"").slice(0,1000),
+        speech_profile:String(target.speech_profile||coworkerSpeechProfile(target,target.id)).slice(0,2200),
         relationship_to_player:target.relationship||null,
         player_relationship:relationship?{score:relationship.score,memo:String(relationship.memo||"").slice(0,300),
           notes:relationship.notes.slice(-2).map(note=>({time:note.time,text:String(note.text).slice(0,240)}))}:null
@@ -2800,7 +3100,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const url=aiEndpointUrl(settings.endpoint);
       const context=aiContext(type,detail);
       const instructions={
-        dialogue_reply:"根据目标角色的说话方式、与玩家的关系和最近对话回复。只依据提供的上下文；没有证据时不要补造事实。普通严肃场合不等于生死危机；只有上下文确有紧急危险时才优先给出安全指令。返回1—3条独立短消息组成的 messages 数组，允许只返回一条，不要为了拆分而拆分；遵循人物的标点与短消息习惯。speaker_id 必须是目标角色编号。",
+        dialogue_reply:"根据目标角色完整档案、speech_profile、与玩家的实际关系、当前情境和最近对话回复。认真遵守人物独有的语气、节奏、标点与消息习惯，不得用通用播报腔覆盖。只依据提供的上下文；没有证据时不要补造事实。普通严肃场合不等于生死危机；只有上下文确有紧急危险时才优先给出安全指令。稳定者、映格者和锚点不自动获得跨越者机制；映格者目前按稳定者处理。返回1—3条独立短消息组成的 messages 数组，允许只返回一条，不要为了拆分而拆分；遵循人物的标点与短消息习惯。speaker_id 必须是目标角色编号。",
         task_draft:"按当前职业生成可编辑工单。只使用允许的任务类型、地点编号和动作；阶段顺序清楚，分支指向后续步骤。不要启动任务。",
         material_detail:"基于用户提供的素材细化，不改变核心方向。只输出下方指定 kind 的字段；每个字段都应具体、相互一致、可编辑。"
       };
@@ -2818,7 +3118,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         try {
           response=await fetch(url,{
             method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+apiKey},
-            body:JSON.stringify({model:settings.model,messages:[{role:"user",content:requestText}],max_tokens:1800,stream:false}),
+            body:JSON.stringify({model:settings.model,messages:[{role:"user",content:requestText}],
+              max_tokens:type==="material_detail"?5000:type==="task_draft"?2600:900,stream:false}),
             signal:controller.signal
           });
         } catch (error) {
@@ -2834,8 +3135,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
           const safeMessage=redactAiSecret(providerMessage,apiKey);
           throw new Error(safeMessage||"AI 服务返回错误（HTTP "+response.status+"）。");
         }
-        const raw=result&&result.choices&&result.choices[0]&&result.choices[0].message&&result.choices[0].message.content;
-        const content=responseContentText(raw);
+        const content=completionContentText(result);
         let parsed;
         try { parsed=parseAiResponse(content,getData()); }
         catch (error) { throw new Error("AI 返回内容未通过格式校验："+error.message); }
@@ -2846,7 +3146,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       } catch (error) {
         if (error && error.name==="AbortError") throw new Error("AI 请求超时，请检查网络后重试。");
         if (error instanceof TypeError) throw new Error("AI 请求失败，可能是网络或浏览器跨域限制；请检查 API 地址。");
-        throw error;
+        throw new Error(redactAiSecret(error instanceof Error?error.message:String(error),apiKey));
       } finally {
         window.clearTimeout(timeout);
       }
@@ -2857,8 +3157,9 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const targetId=thread.kind==="staff"?thread.personId:thread.personId;
       const target=thread.kind==="staff"?{id:targetId,name:staff[targetId].name,department:staff[targetId].department,role:staff[targetId].role,
         species:staff[targetId].species,identity:staff[targetId].identity,appearance:personAppearance(staff[targetId]),
-        personality:staff[targetId].profile,style:staff[targetId].style,history:staff[targetId].history,ability:staff[targetId].ability,dream:staff[targetId].dream,
-        speech_profile:staff[targetId].speech_profile||defaultSpeechProfile(staff[targetId])}:
+        personality:staff[targetId].profile,style:staff[targetId].style,history:staff[targetId].history,ability:staff[targetId].ability,
+        residentAbility:staff[targetId].residentAbility,dream:staff[targetId].dream,lost:staff[targetId].lost,
+        speech_profile:d.staffSpeechProfiles[targetId]||coworkerSpeechProfile(staff[targetId],targetId)}:
         Object.assign({id:targetId},d.people.find(person=>person.id===targetId));
       ui.aiDialogueGenerating=true; ui.aiDialogueStatus="正在请求 AI 生成回复…"; ui.aiDialogueDraft=null; render();
       requestStructuredAi("dialogue_reply",{threadId:thread.id,target:target}).then(response=>{
@@ -2979,17 +3280,17 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function header() {
       const d=getData(), time=d && d.work ? "第 "+(1+Math.floor(d.work.clock/1440))+" 日 · "+clockText(d.work.clock) : "夜班";
-      return '<header class="topbar"><div class="brand"><span class="brand-mark">A</span><span>ACB <span style="color:#b6bed4;font-weight:400">/</span> 夜班终端</span><span class="build-version">v0.1.1</span></div><div class="top-actions"><span class="top-meta">'+esc(time)+'</span>'+(ui.screen==="game"?taskShortcut(d):"")+'</div></header>';
+      return '<header class="topbar"><div class="brand"><span class="brand-mark">A</span><span>ACB <span style="color:#b6bed4;font-weight:400">/</span> 夜班终端</span><span class="build-version">v0.1.2</span></div><div class="top-actions"><span class="top-meta">'+esc(time)+'</span>'+(ui.screen==="game"?taskShortcut(d):"")+'</div></header>';
     }
     function back(label) { return '<button class="back" type="button" data-action="back">‹ 返回' + esc(label || "") + '</button>'; }
     function welcome() {
       const saved = readSaved();
-      return '<div class="shell"><main class="welcome"><div class="welcome-mark">A C B &nbsp; / &nbsp; 内部终端 <span class="build-version">v0.1.1</span></div><h1>异常管控局<br>员工日常</h1><p class="intro">情报部夜班即将开始。<br>核实线索、整理档案，并把信息交给需要的部门。</p><div class="welcome-line"></div><div class="stack">' +
+      return '<div class="shell"><main class="welcome"><div class="welcome-mark">A C B &nbsp; / &nbsp; 内部终端 <span class="build-version">v0.1.2</span></div><h1>异常管控局<br>员工日常</h1><p class="intro">情报部夜班即将开始。<br>核实线索、整理档案，并把信息交给需要的部门。</p><div class="welcome-line"></div><div class="stack">' +
         (saved ? '<button class="button primary wide" data-action="continue">继续上次记录</button><button class="button wide" data-action="create">新建档案</button>' : '<button class="button primary wide" data-action="create">建立员工档案</button>') +
         '</div><p class="welcome-footer">SUGARCUBE · 试玩框架<br>角色与事件均为示例内容</p></main></div>';
     }
     function create() {
-      return '<div class="shell">' + header() + '<main><button class="back" data-action="welcome">‹ 返回</button><p class="eyebrow">PERSONNEL FILE / 员工档案</p><h1>建立你的档案</h1><p class="sub">按身份抽取灵感，可自由修改；姓名为临时称呼。</p><div class="section"><button class="button" type="button" data-action="profile-reroll">重新抽取人设</button></div><form id="create-form">'+careerSelector(ui.startDraft,"employee")+profileFormFields(ui.startDraft,"employee")+'<button class="button primary wide" type="submit">确认入职</button></form></main></div>';
+      return '<div class="shell">' + header() + '<main><button class="back" data-action="welcome">‹ 返回</button><p class="eyebrow">PERSONNEL FILE / 员工档案</p><h1>建立你的档案</h1><p class="sub">按身份抽取灵感，可自由修改；姓名为临时称呼。</p><div class="section"><p class="minor">本次抽取类别：<strong>'+esc(ui.startDraft.identity)+'</strong> · 生物种类：'+esc(ui.startDraft.species)+'。身份类别与人类/非人种类彼此独立。</p><button class="button" type="button" data-action="profile-reroll">重新抽取人设</button></div><form id="create-form">'+careerSelector(ui.startDraft,"employee")+profileFormFields(ui.startDraft,"employee")+'<button class="button primary wide" type="submit">确认入职</button></form></main></div>';
     }
     function sceneObjects(d) {
       const active=d.work.active && findMission(d.work.active.id);
@@ -3408,7 +3709,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         '<div class="action-group"><button class="button primary" type="button" data-action="ai-dialogue-apply">应用到当前对话</button><button class="button" type="button" data-action="ai-dialogue-cancel">放弃</button></div></section>':"";
       const composer=thread.kind==="notice" ? "" : thread.kind==="removed"?'<p class="footnote">该人员已从档案中删除，聊天记录仍保留。</p>':
         '<p class="footnote">自由输入暂不自动回复。</p><form id="chat-form" class="chat-composer"><label class="sr-only" for="chat-input">消息内容</label><textarea id="chat-input" name="text" maxlength="1000" rows="1" placeholder="输入消息" required></textarea><button class="button primary" type="submit">发送</button></form>';
-      return '<div class="chat-header">'+back("通讯")+'<div class="chat-heading"><h1>'+esc(thread.name)+'</h1><p class="minor">'+(thread.kind==="group"?"群聊":thread.kind==="notice"?"通知":"私聊")+'</p></div>'+taskShortcut(d)+'</div>'+
+      return '<div class="chat-header">'+back("通讯")+'<div class="chat-heading"><h1>'+esc(thread.name)+'</h1><p class="minor">'+(thread.kind==="group"?"群聊":thread.kind==="notice"?"通知":"私聊")+' · v0.1.2</p></div>'+taskShortcut(d)+'</div>'+
         '<div class="chat-stream" tabindex="0" aria-label="聊天记录">'+(messages.length?messages.map(message=>chatMessageMarkup(message,thread)).join(""):'<p class="minor" data-chat-empty>暂无消息。</p>')+'</div>'+
         '<div class="chat-dock">'+(tools?'<div class="chat-tools">'+tools+'</div>':'')+(ui.aiDialogueStatus?'<p class="feedback" role="status">'+esc(ui.aiDialogueStatus)+'</p>':'')+aiPreview+composer+'</div>'+locationView;
     }
@@ -3445,6 +3746,11 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const hasKey=!!keyDraft||!!saved.apiKey;
       const status=ui.aiStatus||saved.error;
       const imported=getData().aiImports.slice().reverse();
+      const materialExamples=Object.keys(materialRefinementSpecs).map(kind=>{
+        const label=ideaTypes[kind]||({profile:"人物档案",lost:"失物"}[kind])||kind;
+        const text=aiSample("material:"+kind);
+        return '<details class="scene-extras"><summary>'+esc(label)+' · 完整细化示例</summary><pre class="scene" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto">'+esc(text)+'</pre><button class="button" type="button" data-action="ai-load-sample" data-value="material:'+esc(kind)+'">载入并测试此示例</button></details>';
+      }).join("");
       return back("档案与工具")+'<p class="eyebrow">AI / API CONNECTION</p><h1>AI 接口设置</h1><p class="sub">连接 DeepSeek 或其他 OpenAI 兼容服务。</p>'+
         '<form id="ai-settings-form"><section class="section"><div class="field"><label for="ai-endpoint">API 地址</label><input id="ai-endpoint" name="endpoint" type="url" required value="'+esc(endpoint)+'" autocomplete="url"></div>'+
         '<div class="field"><label for="ai-model">模型名称</label><input id="ai-model" name="model" required value="'+esc(model)+'" autocomplete="off"></div>'+
@@ -3456,6 +3762,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         '<section class="section"><div class="section-head"><h2>AI 内容格式测试</h2></div><p class="sub">设计目标：生成时提供世界观、当前进度、最近对话和相关词条；AI 只返回约定字段。</p>'+
         '<details class="scene-extras"><summary>格式规则</summary><p>请求给 AI：世界观摘要、当前职业/进度/地点/工作、最近几句对话，以及相关词条的编号和正文；只发送当前需要的内容。</p><p>AI 返回统一外壳：schema、type、context_refs、payload。对话需标记依据是否充分；任务含职业、分阶段步骤和可选分支，操作与地点必须使用游戏已有编号。</p><p>信息不足时应标记“需核实”，不能自行补设定；导入器会检查格式和词条编号。</p></details>'+
         '<div class="action-group"><button class="button" type="button" data-action="ai-load-sample" data-value="dialogue_reply">载入对话示例</button><button class="button" type="button" data-action="ai-load-sample" data-value="task_draft">载入任务示例</button><button class="button" type="button" data-action="ai-load-sample" data-value="material_detail">载入素材示例</button></div>'+
+        '<h2>按素材类型查看完整示例</h2><p class="footnote">每个示例都使用对应字段名和可导入的统一外壳；人物、失物、梦境、异能、非人角色、事件、案件、地点、物件与线索分别有专用结构和细化要求。</p>'+materialExamples+
         '<div class="field"><label for="ai-import-text">AI 返回的 JSON 文本</label><textarea id="ai-import-text" rows="12" maxlength="20000" spellcheck="false" placeholder="载入示例，或粘贴符合格式的 AI 返回内容">'+esc(ui.aiImportText)+'</textarea></div>'+
         '<button class="button primary wide" type="button" data-action="ai-import">解析并导入测试区</button>'+
         (ui.aiImportStatus?'<p class="feedback" role="status">'+esc(ui.aiImportStatus)+'</p>':'')+
@@ -3463,7 +3770,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         (imported.length?'<section class="section"><div class="section-head"><h2>已导入的测试草稿</h2><button class="back" type="button" data-action="ai-import-clear">清空</button></div>'+imported.map(item=>aiImportCard(item,getData())).join("")+'</section>':'');
     }
     function resourcesPage() {
-      return back("档案")+'<p class="eyebrow">MATERIALS / 素材库</p><h1>素材库</h1><section class="section"><div class="list">'+
+      return back("档案与工具")+'<p class="eyebrow">MATERIALS / 素材库</p><h1>素材库</h1><section class="section"><div class="list">'+
         row("梦境素材抽取","生成梦境与场景灵感","extractor-open","dream",'<span class="avatar">梦</span>')+
         row("人设素材抽取","生成人类角色设定灵感","extractor-open","profile",'<span class="avatar">人</span>')+
         row("跨越者异能抽取","生成能力设定灵感","extractor-open","ability",'<span class="avatar">能</span>')+
@@ -3488,12 +3795,19 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       if (!person) return peoplePage();
       const r=d.work.relationships[ui.staffId];
       const appearance=personAppearance(person);
+      const speech=d.staffSpeechProfiles[ui.staffId]||coworkerSpeechProfile(person,ui.staffId);
       const ability=person.ability?'<p>跨越者异能：'+esc(person.ability)+'</p>':person.residentAbility?'<p>居民自身能力：'+esc(person.residentAbility)+'</p>':"";
       const dream=person.dream?'<p>异梦：'+esc(person.dream)+'</p><p>失物：'+esc(person.lost)+'</p>':"";
-      return back(ui.staffBack==="dialog"?"对话":ui.staffBack==="scene"?"场景":ui.staffBack==="place"?"地点":"人员记录")+'<p class="eyebrow">PERSONNEL FILE / 同事档案</p><h1>'+esc(person.name)+'</h1><p class="sub">'+esc(person.department+" · "+person.role+(person.team?" · "+person.team:""))+' · '+relationStage(r.score)+'（'+r.score+'/10）</p><section class="section"><div class="scene"><p>身份：'+esc(person.identity)+" · "+esc(person.species)+'</p><p>外貌：'+esc(appearance)+'</p><p>性格与习惯：'+esc(person.profile)+'</p><p>经历：'+esc(person.history)+'</p>'+ability+dream+'</div><button class="button" data-action="stats-open" data-value="staff">人物属性</button></section><section class="section"><div class="list">'+
+      return back(ui.staffBack==="dialog"?"对话":ui.staffBack==="scene"?"场景":ui.staffBack==="place"?"地点":"人员记录")+'<p class="eyebrow">PERSONNEL FILE / 同事档案</p><h1>'+esc(person.name)+'</h1><p class="sub">'+esc(person.department+" · "+person.role+(person.team?" · "+person.team:""))+' · '+relationStage(r.score)+'（'+r.score+'/10）</p><section class="section"><div class="scene"><p>身份：'+esc(person.identity)+" · "+esc(person.species)+'</p><p>外貌：'+esc(appearance)+'</p><p>性格与习惯：'+esc(person.profile)+'</p><p>经历：'+esc(person.history)+'</p>'+ability+dream+'<div class="record-field"><dt>说话方式</dt><dd style="white-space:pre-wrap">'+esc(speech)+'</dd></div></div><div class="action-group"><button class="button" data-action="staff-speech-edit">编辑说话档案</button><button class="button" data-action="stats-open" data-value="staff">人物属性</button></div></section><section class="section"><div class="list">'+
         row("当面交谈",staffLocation(ui.staffId,d)===d.location?"在场":"不在此处","staff-dialog",ui.staffId,'<span class="avatar">聊</span>')+
         row("互动与相遇记录",r.notes.length+" 条互动 · "+r.meetings.length+" 次相遇","staff-history","","<span class=\"avatar\">录</span>")+
         row("人物记事",r.memo?"已填写":"未填写","staff-note","","<span class=\"avatar\">记</span>")+'</div></section>';
+    }
+    function staffSpeechFormPage() {
+      const person=staff[ui.staffId];
+      if (!person) return peoplePage();
+      const speech=getData().staffSpeechProfiles[ui.staffId]||coworkerSpeechProfile(person,ui.staffId);
+      return back("同事档案")+'<p class="eyebrow">PERSONNEL FILE / SPEECH PROFILE</p><h1>'+esc(person.name)+' · 说话档案</h1><p class="sub">这份档案会随角色关系、最近对话与当前情境一并送入 AI 提示；保存于本机游戏存档。</p><form id="staff-speech-form"><div class="field"><label for="staff-speech-profile">说话方式</label><textarea id="staff-speech-profile" name="speech_profile" rows="16" maxlength="5000">'+esc(speech)+'</textarea></div><button class="button primary wide" type="submit">保存说话档案</button></form>';
     }
     function staffDialogPage() {
       const d=getData(), person=staff[ui.staffId];
@@ -3564,7 +3878,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const templateField=p.role==="设备师"?'<div class="field"><label for="person-workTemplate">设备师工作方向</label><select id="person-workTemplate" name="workTemplate">'+templateOptions+'</select><small>选择“自动分配”时，会按人员记录稳定分配一个方向。</small></div>':"";
       return back(saved?"同事档案":"人员记录")+'<p class="eyebrow">PERSONNEL FILE / 同事档案</p><h1>'+(saved?"编辑人员":"新增人员")+'</h1><p class="sub">只有姓名必填，其余都可以慢慢补充。</p><form id="person-form">'+
         input("name","姓名",true)+'<div class="form-row">'+input("department","部门",true)+input("role","职位",true)+'</div>'+input("team","行动小队（如适用）",true)+'<div class="form-row">'+input("gender","性别",true)+input("age","年龄",true)+'</div>'+
-        toggle("species","填写非人种类",input("species","种类",true),!!p.species && p.species!=="人类")+input("identity","身份",true)+
+        toggle("species","填写非人种类",input("species","生物种类",true),!!p.species && p.species!=="人类")+input("identity","身份类别",true)+'<p class="footnote">稳定者、映格者、跨越者与锚点是身份类别；人类/非人是生物种类。映格者暂按稳定者处理。</p>'+
         '<section class="section"><div class="section-head"><h2>词库灵感</h2></div><div class="action-group"><button type="button" class="button" data-action="person-inspire" data-value="human">抽取人类灵感</button><button type="button" class="button" data-action="person-inspire" data-value="nonhuman">抽取非人灵感</button></div><p class="footnote">发型按风格软加权；特征允许叠加，明显冲突会避开。只填空白字段。</p><div id="person-inspiration-status" role="status"></div></section>'+
         input("appearance","外貌（发色、发型、瞳色、体型与穿着）",false)+input("personality","性格",false)+input("traits","特征",false)+input("style","行事作风",false)+input("speech_profile","说话方式（AI 对话口吻设定）",false)+input("other","其他细节",false)+input("history","经历",false)+
         toggle("ability","填写跨越者异能",input("ability","跨越者异能",false),!!String(p.ability||"").trim())+
@@ -3573,8 +3887,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         input("relationship","与玩家的关系",false)+input("interactions","互动记录",false)+
         templateField+'<div class="section"><h2>排班资料</h2><div class="field"><label for="person-location">默认工作地点</label><select id="person-location" name="location">'+options+'</select><small>未选择时暂用待命室。</small></div></div><button class="button primary wide" type="submit">保存人员记录</button></form>';
     }
-    const ideaTypes={dream:"梦境",event:"事件素材（旧）",profile:"人设",ability:"跨越者异能",nonhuman:"非人角色",case:"案件素材",place:"地点",object:"物件",clue:"线索"};
-    const ideaGenerationTypes=["dream","profile","ability","nonhuman","case","event","place","object","clue"];
+    const ideaTypes={dream:"梦境",event:"事件素材（旧）",profile:"人设",ability:"跨越者异能",nonhuman:"非人角色",lost:"失物",case:"案件素材",place:"地点",object:"物件",clue:"线索"};
+    const ideaGenerationTypes=["dream","profile","ability","nonhuman","lost","case","event","place","object","clue"];
     function startIdeaGeneration(type) {
       const selectedType=type==="random" ? pick(ideaGenerationTypes) : type;
       if (ui.ideaGenerating || !ideaGenerationTypes.includes(selectedType)) return;
@@ -3592,14 +3906,16 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         } else if (selectedType==="profile") {
           const result=await requestGeneratedMaterial("human-npc");
           if (!result || typeof result.text!=="string" || typeof result.age!=="number" ||
-              ["gender","appearance","personality","style","traits","stats"].some(key=>typeof result[key]!=="string")) {
+              ["gender","identity","species","history","ability","dream","lost","appearance","personality","style","traits","stats"].some(key=>typeof result[key]!=="string")) {
             throw new Error("普通 NPC 生成器返回了无效结果。");
           }
-          draft={type:selectedType,title:result.age+"岁"+result.gender+"人设灵感",content:[
-            "年龄："+result.age+"岁","性别："+result.gender,"外貌："+result.appearance,
+          draft={type:selectedType,title:result.age+"岁"+result.identity+"人设灵感",content:[
+            "年龄："+result.age+"岁","性别："+result.gender,"身份类别："+result.identity,"生物种类："+result.species,"外貌："+result.appearance,
             "性格："+result.personality,"行事作风："+result.style,"其他特征："+result.traits,
+            result.history?"经历/照护背景："+result.history:"",result.ability?"跨越者异能："+result.ability:"",
+            result.dream?"异梦："+result.dream:"",result.lost?"失物："+result.lost:"",
             "雷达属性："+result.stats
-          ].join("\n\n")};
+          ].filter(Boolean).join("\n\n")};
         } else if (selectedType==="ability") {
           draft={type:selectedType,title:"跨越者异能灵感",content:abilityInspiration()};
         } else if (selectedType==="nonhuman") {
@@ -3611,6 +3927,14 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
             "形态："+result.morphology+" · "+result.form,"材质："+result.material,
             "外貌："+result.appearance,"智能与交互："+result.mind,
             "态度："+result.attitude,"性格："+result.personality
+          ].join("\n\n")};
+        } else if (selectedType==="lost") {
+          const motif=pick(crossingMotifs);
+          draft={type:selectedType,title:motif.name+"主题失物",content:[
+            "失物名称："+motif.name+"主题失物","来源：主体在异梦醒来后发现；是否由梦境带出仍待核实。",
+            "观察到的特征："+motif.lost,"效应与限制："+motif.ability,
+            "与异梦/主体的关系：同一主题「"+motif.name+"」及其规则「"+motif.dream+"」同时出现在相关异梦记录中，关联尚未证明因果。",
+            "不确定之处：出现机制、实体意图及是否能离开主体附近均未验证；不把失物效应当成人物异能。"
           ].join("\n\n")};
         } else if (selectedType==="case") {
           const record=inlineCaseRecord("random");
@@ -3720,7 +4044,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       if (destination && payload.category!=="character") {
         report("角色素材类别必须选择“角色”，未写入人员记录。"); return;
       }
-      const aliases={"姓名":"name","名称":"name","部门":"department","职位":"role","角色":"role","行动小队":"team","性别":"gender","年龄":"age","种类":"species","身份":"identity","外貌":"appearance","性格":"personality","特征":"traits","行事作风":"style","说话方式":"speech_profile","speech_profile":"speech_profile","其他细节":"other","经历":"history","跨越者异能":"ability","异能":"ability","居民自身能力":"residentAbility","异梦设定":"dream","失物":"lost","与玩家的关系":"relationship","互动记录":"interactions"};
+      const aliases={"姓名":"name","名称":"name","部门":"department","职位":"role","角色":"role","行动小队":"team","性别":"gender","年龄":"age","生物种类":"species","种类":"species","身份类别":"identity","身份":"identity","外貌":"appearance","性格":"personality","特征":"traits","行事作风":"style","说话方式":"speech_profile","speech_profile":"speech_profile","其他细节":"other","经历":"history","跨越者异能":"ability","异能":"ability","居民自身能力":"residentAbility","异梦设定":"dream","失物":"lost","与玩家的关系":"relationship","互动记录":"interactions"};
       if (!destination) {
         source.title=payload.title;
         source.refinedFields=payload.fields.map(field=>({name:field.name,value:field.value}));
@@ -3733,6 +4057,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       }
       const person={id:"person:"+makeId(),name:payload.title,department:"待补充",role:"待补充",team:"",gender:"",age:"",species:source.type==="nonhuman"?"非人":"人类",identity:source.type==="nonhuman"?"非人角色":"稳定者",appearance:"",personality:"",traits:"",style:"",other:"",history:"",ability:"",residentAbility:"",dream:"",lost:"",relationship:"",interactions:"",location:getData().location,statValues:{}};
       payload.fields.forEach(field=>{const key=aliases[field.name.trim()];if(key&&field.value.trim())person[key]=field.value.trim();});
+      ensureMinorCustodyHistory(person);
       if (!person.speech_profile) person.speech_profile=defaultSpeechProfile(person);
       person.isTransgressor=person.identity==="跨越者";
       if (!person.name.trim()) { report("需要提供角色姓名，未写入人员记录。"); return; }
@@ -3933,6 +4258,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         else if (ui.detail==="person") content=personPage();
         else if (ui.detail==="person-dialog") content=personInteractionPage();
         else if (ui.detail==="staff") content=staffPage();
+        else if (ui.detail==="staff-speech-form") content=staffSpeechFormPage();
         else if (ui.detail==="staff-dialog") content=staffDialogPage();
         else if (ui.detail==="staff-history") content=staffHistoryPage();
         else if (ui.detail==="staff-note") content=staffNotePage();
@@ -4224,6 +4550,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         else if (ui.detail==="stats") ui.detail=ui.statsTarget==="profile"?"profile":ui.statsTarget==="staff"?"staff":"person";
         else if (ui.detail==="ai-settings") { ui.detail="archive-settings"; ui.aiDraft=null; ui.aiStatus=""; }
         else if (ui.detail==="staff") ui.detail=ui.staffBack==="dialog"?"staff-dialog":ui.staffBack==="scene"?"":ui.staffBack==="place"?"place":"people";
+        else if (ui.detail==="staff-speech-form") ui.detail="staff";
         else if (ui.detail==="staff-dialog") ui.detail=ui.staffDialogBack==="staff"?"staff":"";
         else if (ui.detail==="staff-history" || ui.detail==="staff-note") ui.detail="staff";
         else if (ui.detail==="roster-form") ui.detail="roster-person";
@@ -4236,7 +4563,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         else if (ui.detail==="library-pool") ui.detail="library-group";
         else if (ui.detail==="library-group") ui.detail="library";
         else if (ui.detail==="library") ui.detail=ui.libraryBack==="ideas"?"ideas":"resources";
-        else if (ui.detail==="ai-material") ui.detail="idea-view";
+        else if (ui.detail==="ai-material") ui.detail=ui.aiMaterialDraft&&ui.aiMaterialDraft.sourceKind==="case"?"case-view":"idea-view";
         else if (ui.detail==="idea-editor") ui.detail="ideas";
         else if (ui.detail==="idea-view") ui.detail="ideas";
         else if (ui.detail==="ideas") ui.detail="resources";
@@ -4244,6 +4571,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         else if (ui.detail==="case-editor") { ui.detail="cases"; ui.caseDraft=null; ui.caseId=""; }
         else if (ui.detail==="case-view") { ui.detail="cases"; ui.caseId=""; }
         else if (ui.detail==="cases") ui.detail="resources";
+        else if (ui.detail==="resources") ui.detail=ui.resourcesBack||"archive-settings";
         else ui.detail="";
         ui.ideaDraft=null; ui.result="";
       }
@@ -4252,7 +4580,11 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         ui.taskReturn={tab:ui.tab,detail:ui.detail==="idea-editor"?"ideas":ui.detail};
         ui.ideaDraft=null; ui.tab="today"; ui.detail="mission-history"; ui.result="";
       }
-      else if (action==="detail") { if (value==="mission") ui.tab="today"; ui.detail=value==="ideas"?"materials":value; ui.result=""; }
+      else if (action==="detail") {
+        if (value==="mission") ui.tab="today";
+        if (value==="resources") ui.resourcesBack=ui.detail==="archive-settings"?"archive-settings":ui.tab==="archive"?"archive-settings":ui.detail||"archive-settings";
+        ui.detail=value==="ideas"?"materials":value; ui.result="";
+      }
       else if (action==="extractor-open") {
         if (!ideaGenerationTypes.includes(value)) return;
         ui.ideaType=value; ui.ideaError=""; ui.detail="ideas";
@@ -4395,6 +4727,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         ui.staffDialogBack=ui.detail==="staff"?"staff":"scene"; ui.staffId=value; ui.detail="staff-dialog"; ui.result="";
       }
       else if (action==="staff-profile") { if (!staff[ui.staffId]) return; ui.staffBack="dialog"; ui.detail="staff"; ui.result=""; }
+      else if (action==="staff-speech-edit") { if (!staff[ui.staffId]) return; ui.detail="staff-speech-form"; }
       else if (action==="staff-history" || action==="staff-note") { if (!staff[ui.staffId]) return; ui.detail=action; ui.noteResult=""; }
       else if (action==="person-edit") { if (!findPerson(ui.personId)) return; ui.detail="person-form"; }
       else if (action==="stats-open") {
@@ -4566,6 +4899,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         if (!form || !window.confirm("重新抽取会替换当前人设，姓名会保留。确定继续吗？")) return;
         const draft=rollProfile();
         profileFields.forEach(([name])=>{if(name!=="name") form.elements.namedItem(name).value=draft[name]||"";});
+        form.elements.namedItem("isTransgressor").checked=isTransgressor(draft);
         form.querySelectorAll("input[data-field-toggle]").forEach(toggle=>{
           const panel=document.getElementById(toggle.getAttribute("aria-controls"));
           if (!panel) return;
@@ -4613,22 +4947,10 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         const form=document.getElementById("person-form");
         if (!form || !["human","nonhuman"].includes(value)) return;
         const gender=form.elements.namedItem("gender").value.trim(), age=form.elements.namedItem("age").value.trim();
-        const identityField=form.elements.namedItem("identity"), species=form.elements.namedItem("species").value.trim();
+        const identityField=form.elements.namedItem("identity");
         let identity=identityField.value.trim();
-        if (value==="human" && species && species!=="人类") {
-          document.getElementById("person-inspiration-status").textContent="当前种类不是人类，未抽取人类灵感。";
-          return;
-        }
-        if (value==="human" && identity==="映格者") {
-          document.getElementById("person-inspiration-status").textContent="映格者请使用非人灵感，未覆盖现有内容。";
-          return;
-        }
-        if (value==="nonhuman" && identity==="跨越者") {
-          document.getElementById("person-inspiration-status").textContent="跨越者按设定为人类，未抽取非人灵感。";
-          return;
-        }
-        if (value==="human" && !identity) {
-          identity=randomIdentity(true);
+        if (!identity) {
+          identity=randomIdentity();
           identityField.value=identity;
         }
         const personality=form.elements.namedItem("personality").value.trim();
@@ -4642,11 +4964,14 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
           traits:[personal].concat(npcFeatures(minor,3,[personal])).map(feature=>feature.text).join("；"),
           style:personalityDraft.style
         };
-        if (humanProfile && identity==="跨越者") {
-          const dream=dreamInspiration(form.elements.namedItem("name").value.trim()||"该角色");
-          inspiration.ability=abilityInspiration(); inspiration.dream=dream.description;
-          inspiration.lost=lostEntityInspiration(form.elements.namedItem("name").value.trim()||"该角色",dream.location);
+        if (identity==="跨越者") {
+          const packageData=crossingProfilePackage(form.elements.namedItem("name").value.trim()||"该角色");
+          inspiration.ability=packageData.ability; inspiration.dream=packageData.dream.description;
+          inspiration.lost=packageData.lost;
         }
+        const historyDraft={age:age,identity:identity,history:""};
+        ensureMinorCustodyHistory(historyDraft);
+        if (historyDraft.history) inspiration.history=historyDraft.history;
         let filled=0;
         Object.keys(inspiration).forEach(name=>{const field=form.elements.namedItem(name); if (field && !field.value.trim()) {field.value=inspiration[name]; filled++;}});
         document.getElementById("person-inspiration-status").textContent=filled ? "已填入 "+filled+" 个空白字段，可以继续修改。" : "相关字段均已有内容，没有覆盖。";
@@ -4728,7 +5053,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     });
     document.addEventListener("submit", function(event) {
       const form=event.target;
-      if (!form.matches("#create-form,#profile-form,#world-form,#world-entry-form,#person-form,#idea-form,#case-form,#staff-note-form,#chat-form,#roster-form,#stats-form")) return;
+      if (!form.matches("#create-form,#profile-form,#world-form,#world-entry-form,#person-form,#idea-form,#case-form,#staff-note-form,#staff-speech-form,#chat-form,#roster-form,#stats-form")) return;
       event.preventDefault();
       const values=new FormData(form);
       if (form.id==="chat-form") {
@@ -4792,6 +5117,11 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         ui.detail="world-entry";
       }
       else if (form.id==="staff-note-form") { getData().work.relationships[ui.staffId].memo=String(values.get("memo")||"").trim(); ui.noteResult="人物记事已保存。"; }
+      else if (form.id==="staff-speech-form") {
+        const speech=String(values.get("speech_profile")||"").trim();
+        if (!speech) { const field=form.elements.namedItem("speech_profile"); field.setCustomValidity("请填写角色说话方式。"); field.reportValidity(); return; }
+        getData().staffSpeechProfiles[ui.staffId]=speech; ui.detail="staff"; ui.result="说话档案已保存。";
+      }
       else if (form.id==="case-form") {
         const fields={};
         caseRecordFields.forEach(name=>{fields[name]=String(values.get(name)||"").trim();});
