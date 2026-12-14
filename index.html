@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101321">
   <meta name="application-name" content="SugarCube">
   <meta name="version" content="2.37.3">
-  <title>异常管控局｜夜班终端 v0.1.5</title>
+  <title>异常管控局｜夜班终端 v0.1.6</title>
   <script>
 
 if(document.head&&document.addEventListener&&document.querySelector&&Object.create&&Object.freeze&&JSON){document.documentElement.setAttribute("data-init", "loading");
@@ -1378,11 +1378,10 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function crossingProfilePackage(subject) {
       const dream=dreamInspiration(subject), ability=abilityInspiration();
-      const lost=lostEntityInspiration(subject,dream.location,true);
       return {
         dream:dream,
         ability:ability,
-        lost:lost+"\n\n关联记录：此失物针对该角色的坐标，出现在异梦场景「"+dream.location+"」相关记录中；它与异能的关系尚未确认，不将失物效应套用到角色能力上。"
+        lost:lostEntityInspiration()
       };
     }
     function ensureMinorCustodyHistory(character) {
@@ -1394,21 +1393,10 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         "未成年收容背景：一场与该事件相关的意外中失去监护人，随后由管理局接入照护与教育；此档案不赋予跨越者身份或异能。";
       character.history=[String(character&&character.history||"").trim(),context].filter(Boolean).join("\n\n");
     }
-    function lostEntityInspiration(subject, location, profileCreation) {
+    function lostEntityInspiration() {
       const biologicalMaterials=new Set(["普通生物","热带植物","花卉","水生植物","干枯植物","植物","灌木","藤蔓","杂草","荆棘","血液","血肉","人体组织","骨骼","肉食","羽毛","腐烂"]);
-      let abilityClue="";
-      if (!profileCreation) {
-        const biologicalCores=new Set(["血肉","骨骼","虫群","植株","飞鸟","海生","爬虫","兽","吞噬","目","齿"]);
-        const corePool=fullPools.ability["1"].filter(row=>biologicalCores.has(row.split(",")[0]));
-        if (!corePool.length) throw new Error("异常能力生成器缺少生物向核心词条");
-        const core=pick(corePool).split(","), method=pick(fullPools.ability["2"]).split(","), form=pick(fullPools.ability["3"]).split(",");
-        abilityClue="\n\n能力生成器线索：核心「"+core[0]+"」 × 作用方式「"+method[0]+"」 × 定位「"+form[0]+"」。";
-      }
       const creature=nonhumanAppearance({biological:true,biologicalMaterials:biologicalMaterials});
-      return "异形生物形态：\n"+creature+abilityClue+
-        "\n目标关系：受奇点本能牵引，特别针对"+subject+"的坐标"+
-        (location?"，可从异梦场景「"+location+"」继续发展它的具体行为。":"。")+
-        (profileCreation?"它是独立的失物，不代表该角色拥有另一种异能。":"");
+      return "异形生物形态：\n"+creature;
     }
     function nonhumanAppearance(options) {
       const biological=!!(options&&options.biological);
@@ -3250,12 +3238,12 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function header() {
       const d=getData(), time=d && d.work ? "第 "+(1+Math.floor(d.work.clock/1440))+" 日 · "+clockText(d.work.clock) : "夜班";
-      return '<header class="topbar"><div class="brand"><span class="brand-mark">A</span><span>ACB <span style="color:#b6bed4;font-weight:400">/</span> 夜班终端</span><span class="build-version">v0.1.5</span></div><div class="top-actions"><span class="top-meta">'+esc(time)+'</span>'+(ui.screen==="game"?taskShortcut(d):"")+'</div></header>';
+      return '<header class="topbar"><div class="brand"><span class="brand-mark">A</span><span>ACB <span style="color:#b6bed4;font-weight:400">/</span> 夜班终端</span><span class="build-version">v0.1.6</span></div><div class="top-actions"><span class="top-meta">'+esc(time)+'</span>'+(ui.screen==="game"?taskShortcut(d):"")+'</div></header>';
     }
     function back(label) { return '<button class="back" type="button" data-action="back">‹ 返回' + esc(label || "") + '</button>'; }
     function welcome() {
       const saved = readSaved();
-      return '<div class="shell"><main class="welcome"><div class="welcome-mark">A C B &nbsp; / &nbsp; 内部终端 <span class="build-version">v0.1.5</span></div><h1>异常管控局<br>员工日常</h1><p class="intro">情报部夜班即将开始。<br>核实线索、整理档案，并把信息交给需要的部门。</p><div class="welcome-line"></div><div class="stack">' +
+      return '<div class="shell"><main class="welcome"><div class="welcome-mark">A C B &nbsp; / &nbsp; 内部终端 <span class="build-version">v0.1.6</span></div><h1>异常管控局<br>员工日常</h1><p class="intro">情报部夜班即将开始。<br>核实线索、整理档案，并把信息交给需要的部门。</p><div class="welcome-line"></div><div class="stack">' +
         (saved ? '<button class="button primary wide" data-action="continue">继续上次记录</button><button class="button wide" data-action="create">新建档案</button>' : '<button class="button primary wide" data-action="create">建立员工档案</button>') +
         '</div><p class="welcome-footer">SUGARCUBE · 试玩框架<br>角色与事件均为示例内容</p></main></div>';
     }
@@ -3679,7 +3667,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         '<div class="action-group"><button class="button primary" type="button" data-action="ai-dialogue-apply">应用到当前对话</button><button class="button" type="button" data-action="ai-dialogue-cancel">放弃</button></div></section>':"";
       const composer=thread.kind==="notice" ? "" : thread.kind==="removed"?'<p class="footnote">该人员已从档案中删除，聊天记录仍保留。</p>':
         '<p class="footnote">自由输入暂不自动回复。</p><form id="chat-form" class="chat-composer"><label class="sr-only" for="chat-input">消息内容</label><textarea id="chat-input" name="text" maxlength="1000" rows="1" placeholder="输入消息" required></textarea><button class="button primary" type="submit">发送</button></form>';
-      return '<div class="chat-header">'+back("通讯")+'<div class="chat-heading"><h1>'+esc(thread.name)+'</h1><p class="minor">'+(thread.kind==="group"?"群聊":thread.kind==="notice"?"通知":"私聊")+' · v0.1.5</p></div>'+taskShortcut(d)+'</div>'+
+      return '<div class="chat-header">'+back("通讯")+'<div class="chat-heading"><h1>'+esc(thread.name)+'</h1><p class="minor">'+(thread.kind==="group"?"群聊":thread.kind==="notice"?"通知":"私聊")+' · v0.1.6</p></div>'+taskShortcut(d)+'</div>'+
         '<div class="chat-stream" tabindex="0" aria-label="聊天记录">'+(messages.length?messages.map(message=>chatMessageMarkup(message,thread)).join(""):'<p class="minor" data-chat-empty>暂无消息。</p>')+'</div>'+
         '<div class="chat-dock">'+(tools?'<div class="chat-tools">'+tools+'</div>':'')+(ui.aiDialogueStatus?'<p class="feedback" role="status">'+esc(ui.aiDialogueStatus)+'</p>':'')+aiPreview+composer+'</div>'+locationView;
     }
@@ -3907,7 +3895,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
             "态度："+result.attitude,"性格："+result.personality
           ].join("\n\n")};
         } else if (selectedType==="lost") {
-          const dream=dreamInspiration("相关坐标"), lost=lostEntityInspiration("相关坐标",dream.location,true);
+          const dream=dreamInspiration("相关坐标"), lost=lostEntityInspiration();
           draft={type:selectedType,title:"异梦坐标相关失物",content:[
             "异梦场景："+dream.location+" · "+dream.description,
             "观察到的特征："+lost,
