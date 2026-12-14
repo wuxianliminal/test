@@ -1267,16 +1267,21 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         prefix+pick(fullPools.dream["6"])+pick(fullPools.dream["7"])+connector+pick(fullPools.dream["8"])+"。";
       return {location,description,ending:pick(fullPools.dream["4"]).replace(/\[USER\]/g,()=>subject)};
     }
-    function lostEntityInspiration(subject, location) {
+    function lostEntityInspiration(subject, location, profileCreation) {
       const biologicalMaterials=new Set(["普通生物","热带植物","花卉","水生植物","干枯植物","植物","灌木","藤蔓","杂草","荆棘","血液","血肉","人体组织","骨骼","肉食","羽毛","腐烂"]);
-      const biologicalCores=new Set(["血肉","骨骼","虫群","植株","飞鸟","海生","爬虫","兽","吞噬","目","齿"]);
-      const corePool=fullPools.ability["1"].filter(row=>biologicalCores.has(row.split(",")[0]));
-      if (!corePool.length) throw new Error("异常能力生成器缺少生物向核心词条");
-      const core=pick(corePool).split(","), method=pick(fullPools.ability["2"]).split(","), form=pick(fullPools.ability["3"]).split(",");
+      let abilityClue="";
+      if (!profileCreation) {
+        const biologicalCores=new Set(["血肉","骨骼","虫群","植株","飞鸟","海生","爬虫","兽","吞噬","目","齿"]);
+        const corePool=fullPools.ability["1"].filter(row=>biologicalCores.has(row.split(",")[0]));
+        if (!corePool.length) throw new Error("异常能力生成器缺少生物向核心词条");
+        const core=pick(corePool).split(","), method=pick(fullPools.ability["2"]).split(","), form=pick(fullPools.ability["3"]).split(",");
+        abilityClue="\n\n能力生成器线索：核心「"+core[0]+"」 × 作用方式「"+method[0]+"」 × 定位「"+form[0]+"」。";
+      }
       const creature=nonhumanAppearance({biological:true,biologicalMaterials:biologicalMaterials});
-      return "异形生物形态：\n"+creature+
-        "\n\n能力生成器线索：核心「"+core[0]+"」 × 作用方式「"+method[0]+"」 × 定位「"+form[0]+"」。"+
-        "\n目标关系：受奇点本能牵引，特别针对"+subject+"的坐标"+(location?"，可从异梦场景「"+location+"」继续发展它的具体行为。":"。");
+      return "异形生物形态：\n"+creature+abilityClue+
+        "\n目标关系：受奇点本能牵引，特别针对"+subject+"的坐标"+
+        (location?"，可从异梦场景「"+location+"」继续发展它的具体行为。":"。")+
+        (profileCreation?"它是独立的失物，不代表该角色拥有另一种异能。":"");
     }
     function nonhumanAppearance(options) {
       const biological=!!(options&&options.biological);
@@ -1410,7 +1415,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         trait:personality.trait,style:personality.style,
         features:[personal].concat(npcFeatures(minor,3,[personal])).map(feature=>feature.text).join("；"),
         ability:crosser?abilityInspiration():"",
-        dream:dream?dream.description:"",lost:dream?lostEntityInspiration("该角色",dream.location):"",dreamEnding:dream?dream.ending:"",
+        dream:dream?dream.description:"",lost:dream?lostEntityInspiration("该角色",dream.location,true):"",dreamEnding:dream?dream.ending:"",
         stats:numbers.map(name=>name+" "+(1+Math.floor(Math.random()*10))).join(" · ")
       };
     }
@@ -1685,10 +1690,52 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         Array.isArray(item.context_refs) && item.context_refs.length<=8 &&
         item.context_refs.every(ref=>typeof ref==="string" && ref.length<=100) && validAiPayload(item.type,item.payload);
     }
+    function responseContentText(content) {
+      if (typeof content==="string") return content;
+      if (Array.isArray(content)) {
+        const parts=content.map(part=>typeof part==="string"?part:
+          part&&typeof part.text==="string"?part.text:"").filter(Boolean);
+        if (parts.length) return parts.join("\n");
+      }
+      throw new Error("AI 服务已响应，但返回格式不是预期的 OpenAI 兼容格式。");
+    }
+    function extractAiJson(raw) {
+      if (typeof raw!=="string" || !raw.trim()) throw new Error("AI 没有返回可读取的文本。");
+      const text=raw.replace(/^\uFEFF/,"").trim(), candidates=[];
+      const fenced=Array.from(text.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi),match=>match[1].trim()).filter(Boolean);
+      candidates.push(...fenced);
+      let start=-1, depth=0, quoted=false, escaped=false;
+      for (let i=0;i<text.length;i++) {
+        const char=text[i];
+        if (quoted) {
+          if (escaped) escaped=false;
+          else if (char==="\\") escaped=true;
+          else if (char==='"') quoted=false;
+          continue;
+        }
+        if (char==='"') { quoted=true; continue; }
+        if (char==="{") {
+          if (depth===0) start=i;
+          depth++;
+        } else if (char==="}" && depth>0) {
+          depth--;
+          if (depth===0) {
+            const candidate=text.slice(start,i+1).trim();
+            if (!candidates.includes(candidate)) candidates.push(candidate);
+            start=-1;
+          }
+        }
+      }
+      if (!candidates.length) throw new Error("没有找到完整的 JSON 对象。请复制 AI 返回的完整内容。");
+      let parseError=null;
+      for (const candidate of candidates) {
+        try { return JSON.parse(candidate); }
+        catch (error) { parseError=error; }
+      }
+      throw new Error("JSON 内容格式有误，请重新复制完整文本。"+(parseError?"（"+parseError.message+"）":""));
+    }
     function parseAiResponse(raw,d) {
-      let response;
-      try { response=JSON.parse(raw); }
-      catch (_) { throw new Error("这段内容不是有效的 JSON。请重新复制完整文本。"); }
+      const response=extractAiJson(raw);
       if (!response || response.schema!==aiSchema || !["dialogue_reply","task_draft","material_detail"].includes(response.type)) {
         throw new Error("格式版本或内容类型不正确。请载入示例格式后再试。");
       }
@@ -2662,9 +2709,9 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
           throw new Error(safeMessage||"AI 服务返回错误（HTTP "+response.status+"）。");
         }
         const raw=result&&result.choices&&result.choices[0]&&result.choices[0].message&&result.choices[0].message.content;
-        if (typeof raw!=="string") throw new Error("AI 服务已响应，但返回格式不是预期的 OpenAI 兼容格式。");
+        const content=responseContentText(raw);
         let parsed;
-        try { parsed=parseAiResponse(raw,getData()); }
+        try { parsed=parseAiResponse(content,getData()); }
         catch (error) { throw new Error("AI 返回内容未通过格式校验："+error.message); }
         if (parsed.context_refs.some(ref=>!context.world_entries.some(entry=>entry.id===ref))) {
           throw new Error("AI 引用了本次上下文未提供的世界观词条，已拒绝该结果。");
@@ -2914,8 +2961,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function today() {
       const d=getData(), p=placeDetails(d.location,d), active=d.work.active && findMission(d.work.active.id);
-      const people=Object.keys(staff).filter(id=>staffLocation(id,d)===d.location).map(id=>row(staff[id].name,staff[id].department+" · "+staff[id].role+" · "+staffActivity(id,d),"staff-dialog",id,'<span class="avatar blue">'+esc(staff[id].name.charAt(0))+'</span>')).join("")+
-        d.people.filter(person=>rosterState("person:"+person.id,d).location===d.location).map(person=>row(person.name,([person.department,person.role].filter(Boolean).join(" · ")||"已登记同事")+" · "+rosterState("person:"+person.id,d).activity,"person",person.id,'<span class="avatar blue">'+esc(person.name.charAt(0))+'</span>')).join("");
+      const people=Object.keys(staff).filter(id=>staffLocation(id,d)===d.location).map(id=>row(staff[id].name,staff[id].department+" · "+staff[id].role+" · "+staffActivity(id,d),"staff-dialog",id,'<span class="avatar">'+esc(staff[id].name.charAt(0))+'</span>')).join("")+
+        d.people.filter(person=>rosterState("person:"+person.id,d).location===d.location).map(person=>row(person.name,([person.department,person.role].filter(Boolean).join(" · ")||"已登记同事")+" · "+rosterState("person:"+person.id,d).activity,"person",person.id,'<span class="avatar">'+esc(person.name.charAt(0))+'</span>')).join("");
       const objects=sceneObjects(d), peopleCount=
         Object.keys(staff).filter(id=>staffLocation(id,d)===d.location).length+
         d.people.filter(person=>rosterState("person:"+person.id,d).location===d.location).length;
@@ -3057,9 +3104,9 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function updates() {
       return back("今日") + '<p class="eyebrow">BRIEFING / 部门动向</p><h1>今晚的基地</h1><p class="sub">夜间值班简报</p><section class="section"><div class="list">' +
-        '<div class="row"><span class="avatar blue">行</span><span class="row-main"><span class="row-title">行动部</span><span class="row-sub">巡逻队与待命队正在轮换。</span></span></div>' +
+        '<div class="row"><span class="avatar">行</span><span class="row-main"><span class="row-title">行动部</span><span class="row-sub">巡逻队与待命队正在轮换。</span></span></div>' +
         '<div class="row"><span class="avatar">研</span><span class="row-main"><span class="row-title">科研部</span><span class="row-sub">设备工作间与医疗室保持值班。</span></span></div>' +
-        '<div class="row"><span class="avatar blue">后</span><span class="row-main"><span class="row-title">后勤部</span><span class="row-sub">联络与物资岗位保持通讯。</span></span></div></div></section>';
+        '<div class="row"><span class="avatar">后</span><span class="row-main"><span class="row-title">后勤部</span><span class="row-sub">联络与物资岗位保持通讯。</span></span></div></div></section>';
     }
     function placeDetails(id,d) {
       if (id!=="scene" || !d.work.active) return places[id];
@@ -3127,8 +3174,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     function placePage() {
       const d=getData(), p=places[ui.place] && placeDetails(ui.place,d), here=d.location===ui.place, busy=!!d.work.active || legacyUrgent(d);
       if (!p) { ui.detail=""; return placesPage(); }
-      const people=Object.keys(staff).filter(id=>staffLocation(id,d)===ui.place).map(id=>row(staff[id].name,staff[id].department+" · "+staff[id].role,"staff",id,'<span class="avatar blue">'+esc(staff[id].name.charAt(0))+'</span>')).join("")+
-        d.people.filter(person=>rosterState("person:"+person.id,d).location===ui.place).map(person=>row(person.name,[person.department,person.role].filter(Boolean).join(" · ") || "已登记同事","person",person.id,'<span class="avatar blue">'+esc(person.name.charAt(0))+'</span>')).join("");
+      const people=Object.keys(staff).filter(id=>staffLocation(id,d)===ui.place).map(id=>row(staff[id].name,staff[id].department+" · "+staff[id].role,"staff",id,'<span class="avatar">'+esc(staff[id].name.charAt(0))+'</span>')).join("")+
+        d.people.filter(person=>rosterState("person:"+person.id,d).location===ui.place).map(person=>row(person.name,[person.department,person.role].filter(Boolean).join(" · ") || "已登记同事","person",person.id,'<span class="avatar">'+esc(person.name.charAt(0))+'</span>')).join("");
       return back("局内") + '<p class="eyebrow">LOCATION / ' + esc(p.kind) + '</p><h1>' + esc(p.name) + '</h1><p class="sub">' + (here?"当前位置":"查看地点") + '</p><section class="section"><div class="scene"><p>' + esc(p.description) + '</p></div>' +
         (here ? '<p class="footnote">你在这里。</p>' : ui.place === "scene" ? '<p class="footnote">外勤现场由任务安排前往。</p>' : busy ? '<p class="footnote">工作进行中，完成交接后可前往其他地点。</p>' : '<div style="margin-top:16px"><button class="button primary" data-action="move" data-value="' + esc(ui.place) + '">前往这里</button></div>') +
         '</section><section class="section"><div class="section-head"><h2>在此活动</h2></div><div class="list">'+
@@ -3178,7 +3225,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       return threads.map(item=>{
         const thread=item.thread, last=item.last, preview=last?(last.mine?"我：":thread.kind==="group"||thread.kind==="notice"?last.from+"：":"")+Array.from(last.text).slice(0,55).join("")+(Array.from(last.text).length>55?"…":""):"暂无消息";
         const subtitle=(last?last.time+" · ":"")+preview;
-        return row(thread.name+(item.unread?" · 未读 "+item.unread:""),subtitle,"chat-open",thread.id,'<span class="avatar blue">'+esc(thread.kind==="group"?"群":thread.kind==="notice"?"通":thread.name.charAt(0))+'</span>');
+        return row(thread.name+(item.unread?" · 未读 "+item.unread:""),subtitle,"chat-open",thread.id,'<span class="avatar">'+esc(thread.kind==="group"?"群":thread.kind==="notice"?"通":thread.name.charAt(0))+'</span>');
       }).join("");
     }
     function messagesPage() {
@@ -3232,16 +3279,16 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         '<section class="section"><div class="section-head"><h2>当前状态</h2></div><div class="summary"><div><strong>'+esc(places[d.location].name)+'</strong><small>当前地点</small></div><div><strong>'+esc(active?active.title:"待命")+'</strong><small>当前工作</small></div></div></section>'+
         '<section class="section"><div class="section-head"><h2>本班表现</h2><span class="section-kicker">'+completed.length+' / '+availableRoutineIds.length+'</span></div><div class="hero"><div class="performance-number">'+completed.length+' 项已完成</div><div class="daily-progress" role="progressbar" aria-label="本班日常工作完成进度" aria-valuenow="'+completed.length+'" aria-valuemin="0" aria-valuemax="'+availableRoutineIds.length+'" style="--progress:'+progress+'%"><span></span></div><p class="hero-copy">'+esc(workStatus)+'</p><button class="button" data-action="task-open" aria-haspopup="dialog" aria-controls="task-drawer">查看工作与记录</button></div></section>'+
         '<section class="section"><div class="section-head"><h2>近期记录</h2></div>'+(recent?'<div class="timeline">'+recent+'</div>':'<p class="minor">完成的工作会显示在这里。</p>')+'</section>'+
-        '<section class="section"><div class="list">'+row("档案与工具","编辑个人档案、同事记录与资料","detail","archive-settings",'<span class="avatar blue">档</span>')+'</div></section>';
+        '<section class="section"><div class="list">'+row("档案与工具","编辑个人档案、同事记录与资料","detail","archive-settings",'<span class="avatar">档</span>')+'</div></section>';
     }
     function archiveSettings() {
       return back("我的")+'<p class="eyebrow">PERSONNEL / 档案与工具</p><h1>档案与工具</h1><p class="sub">个人资料、设定和试玩工具</p><section class="section"><div class="list">'+
-        row("员工档案", "查看和修改人设、能力", "detail", "profile", '<span class="avatar blue">档</span>') +
-        row("人员记录", "记录同事与彼此的关系", "detail", "people", '<span class="avatar blue">人</span>') +
+        row("员工档案", "查看和修改人设、能力", "detail", "profile", '<span class="avatar">档</span>') +
+        row("人员记录", "记录同事与彼此的关系", "detail", "people", '<span class="avatar">人</span>') +
         row("世界观记录", "记录希望以后让 AI 读取的设定", "detail", "world", '<span class="avatar">设</span>') +
-        row("AI 接口设置", "配置 OpenAI 兼容 API 并测试连接", "detail", "ai-settings", '<span class="avatar blue">AI</span>') +
+        row("AI 接口设置", "配置 OpenAI 兼容 API 并测试连接", "detail", "ai-settings", '<span class="avatar">AI</span>') +
         row("素材库", "抽取灵感与浏览原词库", "detail", "resources", '<span class="avatar">库</span>') +
-        row("关于试玩", "存储方式与功能说明", "detail", "about", '<span class="avatar blue">i</span>') +
+        row("关于试玩", "存储方式与功能说明", "detail", "about", '<span class="avatar">i</span>') +
         '</div></section>';
     }
     function aiSettingsPage() {
@@ -3273,18 +3320,17 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       return back("档案")+'<p class="eyebrow">MATERIALS / 素材库</p><h1>素材库</h1><section class="section"><div class="list">'+
         row("梦境素材抽取","生成梦境与场景灵感","extractor-open","dream",'<span class="avatar">梦</span>')+
         row("人设素材抽取","生成人类角色设定灵感","extractor-open","profile",'<span class="avatar">人</span>')+
-        row("跨越者异能抽取","生成能力设定灵感","extractor-open","ability",'<span class="avatar blue">能</span>')+
+        row("跨越者异能抽取","生成能力设定灵感","extractor-open","ability",'<span class="avatar">能</span>')+
         row("非人角色抽取","生成非人角色设定灵感","extractor-open","nonhuman",'<span class="avatar">异</span>')+
-        row("案件档案","生成、保存和编辑事件案件","detail","cases",'<span class="avatar blue">案</span>')+
-        row("已保存素材","查看、细化并登记合适的素材","detail","materials",'<span class="avatar">存</span>')+
-        row("完整原词库","浏览五套生成器的全部词池","library","resources",'<span class="avatar blue">库</span>')+
+        row("案件档案","生成、保存和编辑事件案件","detail","cases",'<span class="avatar">案</span>')+
+        row("完整原词库","浏览五套生成器的全部词池","library","resources",'<span class="avatar">库</span>')+
         '</div></section>';
     }
     function peoplePage() {
       const people=getData().people;
       const label=person=>person.preset?"预设同事 · 可编辑":"手动登记";
-      return back("档案") + '<p class="eyebrow">PERSONNEL / 人员记录</p><h1>人员记录</h1><p class="sub">记录同事与彼此的故事。</p>'+(ui.aiMaterialStatus&&ui.detail==="people"?'<div class="feedback" role="status">'+esc(ui.aiMaterialStatus)+'</div>':'')+'<section class="section"><div class="section-head"><h2>值班同事</h2></div><div class="list">'+Object.keys(staff).map(id=>row(staff[id].name,[staff[id].department,staff[id].role,staff[id].team,relationStage(getData().work.relationships[id].score)].filter(Boolean).join(" · "),"staff",id,'<span class="avatar blue">'+esc(staff[id].name.charAt(0))+'</span>')).join("")+'</div></section><section class="section"><button class="button primary wide" data-action="person-new">新增人员</button></section><section class="section"><div class="section-head"><h2>人员记录</h2><span class="section-kicker">'+people.length+' 人</span></div>' +
-        (people.length ? '<div class="list">'+people.map(person=>row(person.name,[person.department,person.role,person.team,label(person)].filter(Boolean).join(" · ") || "尚未填写职位","person",person.id,'<span class="avatar blue">'+esc(person.name.charAt(0))+'</span>')).join("")+'</div>' : '<p class="minor">还没有人员记录。</p>')+'</section>';
+      return back("档案") + '<p class="eyebrow">PERSONNEL / 人员记录</p><h1>人员记录</h1><p class="sub">记录同事与彼此的故事。</p>'+(ui.aiMaterialStatus&&ui.detail==="people"?'<div class="feedback" role="status">'+esc(ui.aiMaterialStatus)+'</div>':'')+'<section class="section"><div class="section-head"><h2>值班同事</h2></div><div class="list">'+Object.keys(staff).map(id=>row(staff[id].name,[staff[id].department,staff[id].role,staff[id].team,relationStage(getData().work.relationships[id].score)].filter(Boolean).join(" · "),"staff",id,'<span class="avatar">'+esc(staff[id].name.charAt(0))+'</span>')).join("")+'</div></section><section class="section"><button class="button primary wide" data-action="person-new">新增人员</button></section><section class="section"><div class="section-head"><h2>人员记录</h2><span class="section-kicker">'+people.length+' 人</span></div>' +
+        (people.length ? '<div class="list">'+people.map(person=>row(person.name,[person.department,person.role,person.team,label(person)].filter(Boolean).join(" · ") || "尚未填写职位","person",person.id,'<span class="avatar">'+esc(person.name.charAt(0))+'</span>')).join("")+'</div>' : '<p class="minor">还没有人员记录。</p>')+'</section>';
     }
     function staffPage() {
       const d=getData(), person=staff[ui.staffId];
@@ -3294,8 +3340,8 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const ability=person.ability?'<p>跨越者异能：'+esc(person.ability)+'</p>':person.residentAbility?'<p>居民自身能力：'+esc(person.residentAbility)+'</p>':"";
       const dream=person.dream?'<p>异梦：'+esc(person.dream)+'</p><p>失物：'+esc(person.lost)+'</p>':"";
       return back(ui.staffBack==="dialog"?"对话":ui.staffBack==="scene"?"场景":ui.staffBack==="place"?"地点":"人员记录")+'<p class="eyebrow">PERSONNEL FILE / 同事档案</p><h1>'+esc(person.name)+'</h1><p class="sub">'+esc(person.department+" · "+person.role+(person.team?" · "+person.team:""))+' · '+relationStage(r.score)+'（'+r.score+'/10）</p><section class="section"><div class="scene"><p>身份：'+esc(person.identity)+" · "+esc(person.species)+'</p><p>外貌：'+esc(appearance)+'</p><p>性格与习惯：'+esc(person.profile)+'</p><p>经历：'+esc(person.history)+'</p>'+ability+dream+'</div><button class="button" data-action="stats-open" data-value="staff">人物属性</button></section><section class="section"><div class="list">'+
-        row("当面交谈",staffLocation(ui.staffId,d)===d.location?"在场":"不在此处","staff-dialog",ui.staffId,'<span class="avatar blue">聊</span>')+
-        row("互动与相遇记录",r.notes.length+" 条互动 · "+r.meetings.length+" 次相遇","staff-history","","<span class=\"avatar blue\">录</span>")+
+        row("当面交谈",staffLocation(ui.staffId,d)===d.location?"在场":"不在此处","staff-dialog",ui.staffId,'<span class="avatar">聊</span>')+
+        row("互动与相遇记录",r.notes.length+" 条互动 · "+r.meetings.length+" 次相遇","staff-history","","<span class=\"avatar\">录</span>")+
         row("人物记事",r.memo?"已填写":"未填写","staff-note","","<span class=\"avatar\">记</span>")+'</div></section>';
     }
     function staffDialogPage() {
@@ -3427,16 +3473,11 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         }
       });
     }
-    function materialsPage() {
-      const ideas=getData().ideas;
-      return back("素材库")+'<p class="eyebrow">MATERIALS / 已保存素材</p><h1>已保存素材</h1><p class="sub">打开素材查看、细化，或将支持的角色素材登记到人员记录。</p><section class="section"><div class="list">'+
-        (ideas.length?ideas.slice().reverse().map(idea=>row(idea.title,ideaTypes[idea.type],"idea-open",idea.id,'<span class="avatar">材</span>')).join(""):'<p class="minor">还没有保存的素材。</p>')+'</div></section>';
-    }
     function ideasPage() {
       const ideas=getData().ideas.filter(idea=>idea.type===ui.ideaType), type=ideaTypes[ui.ideaType]||ideaTypes.dream;
       return back("素材库")+'<p class="eyebrow">IDEAS / '+esc(type)+'</p><h1>'+esc(type)+'抽取</h1><p class="sub">抽取后可编辑并保存；此页面只处理这一类素材。</p><section class="section">'+
         '<button class="button primary wide" type="button" data-action="idea-generate" data-value="'+esc(ui.ideaType)+'"'+(ui.ideaGenerating?' disabled':'')+'>'+(ui.ideaGenerating?"正在抽取…":"抽取"+esc(type))+'</button>'+
-        '<div class="action-group"><button class="button" type="button" data-action="detail" data-value="materials">已保存素材</button><button class="button" type="button" data-action="library" data-value="ideas">浏览相关词库</button></div>'+
+        '<div class="action-group"><button class="button" type="button" data-action="library" data-value="ideas">浏览相关词库</button></div>'+
         (ui.ideaGenerating?'<p class="footnote" role="status">正在生成素材…</p>':"")+(ui.ideaError?'<div class="feedback" role="alert">'+esc(ui.ideaError)+'</div>':"")+
         '<p class="footnote">抽取只会生成并保存素材，不会自动创建角色或触发任务。</p></section><section class="section"><div class="section-head"><h2>本类已保存</h2><span class="section-kicker">'+ideas.length+' 条</span></div>'+
         (ideas.length?'<div class="list">'+ideas.slice().reverse().map(idea=>row(idea.title,ideaTypes[idea.type],"idea-open",idea.id,'<span class="avatar">材</span>')).join("")+'</div>':'<p class="minor">还没有保存的素材。</p>')+'</section>';
@@ -3454,10 +3495,10 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function aiMaterialPage() {
       const draft=ui.aiMaterialDraft, source=draft&&getData().ideas.find(item=>item.id===draft.sourceId);
-      if (!draft || !source) return materialsPage();
+      if (!draft || !source) return ideasPage();
       const payload=draft.payload, destination=["profile","nonhuman"].includes(source.type);
       const fields=JSON.stringify(payload.fields,null,2);
-      return back("已保存素材")+'<p class="eyebrow">AI / 素材细化预览</p><h1>预览并编辑</h1><p class="sub">来源：'+esc(source.title)+' · '+esc(ideaTypes[source.type])+'</p>'+
+      return back("素材抽取")+'<p class="eyebrow">AI / 素材细化预览</p><h1>预览并编辑</h1><p class="sub">来源：'+esc(source.title)+' · '+esc(ideaTypes[source.type])+'</p>'+
         '<section class="section"><div class="scene" style="white-space:pre-wrap;overflow-wrap:anywhere"><strong>原素材</strong><p>'+esc(source.content)+'</p></div><div class="field"><label for="ai-material-title">细化标题</label><input id="ai-material-title" maxlength="120" value="'+esc(payload.title)+'"></div>'+
         '<div class="field"><label for="ai-material-category">素材类别</label><select id="ai-material-category">'+
         [["character","角色"],["place","地点"],["object","物件"],["clue","线索"],["event","事件"]].map(([value,label])=>'<option value="'+value+'"'+(payload.category===value?' selected':'')+'>'+label+'</option>').join("")+
@@ -3509,10 +3550,10 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     }
     function ideaViewPage() {
       const idea=getData().ideas.find(item=>item.id===ui.ideaId);
-      if (!idea) return materialsPage();
+      if (!idea) return ideasPage();
       const refinement=ui.aiMaterialGenerating?'<p class="footnote" role="status">'+esc(ui.aiMaterialStatus||"正在细化素材…")+'</p>':
         '<button class="button primary" type="button" data-action="ai-material-refine" data-value="'+esc(idea.id)+'">AI 细化素材</button>';
-      return back("已保存素材")+'<p class="eyebrow">IDEAS / '+esc(ideaTypes[idea.type])+'</p><h1>'+esc(idea.title)+'</h1><section class="section"><div class="record-field" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(idea.content)+'</div><div class="action-group">'+refinement+'<button class="button ghost" data-action="idea-delete" data-value="'+esc(idea.id)+'">删除素材</button></div>'+(ui.aiMaterialStatus&&!ui.aiMaterialDraft?'<p class="feedback" role="status">'+esc(ui.aiMaterialStatus)+'</p>':'')+'</section>';
+      return back("素材抽取")+'<p class="eyebrow">IDEAS / '+esc(ideaTypes[idea.type])+'</p><h1>'+esc(idea.title)+'</h1><section class="section"><div class="record-field" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(idea.content)+'</div><div class="action-group">'+refinement+'<button class="button ghost" data-action="idea-delete" data-value="'+esc(idea.id)+'">删除素材</button></div>'+(ui.aiMaterialStatus&&!ui.aiMaterialDraft?'<p class="feedback" role="status">'+esc(ui.aiMaterialStatus)+'</p>':'')+'</section>';
     }
     const caseEventTypes={random:"随机（五类）",crossing:"新跨越者",weakening:"现实异常调查",prebreach:"破壁前兆",breach:"确认破壁",emanation:"逸散"};
     function casesPage() {
@@ -3525,7 +3566,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         (ui.caseGenerating?'<p class="footnote" role="status">正在生成场景与案件资料。</p>':"")+
         (ui.caseError?'<p class="feedback error" role="alert">'+esc(ui.caseError)+'</p>':"")+'</section>'+
         '<section class="section"><div class="section-head"><h2>已保存</h2><span class="section-kicker">'+cases.length+' 件</span></div>'+
-        (cases.length?'<div class="list">'+cases.slice().reverse().map(record=>row(record.title,[record.eventType,record.priority].filter(Boolean).join(" · "),"case-open",record.id,'<span class="avatar blue">案</span>')).join("")+'</div>':'<p class="minor">还没有保存的案件。</p>')+'</section>';
+        (cases.length?'<div class="list">'+cases.slice().reverse().map(record=>row(record.title,[record.eventType,record.priority].filter(Boolean).join(" · "),"case-open",record.id,'<span class="avatar">案</span>')).join("")+'</div>':'<p class="minor">还没有保存的案件。</p>')+'</section>';
     }
     function caseEditorPage() {
       const draft=ui.caseDraft;
@@ -3700,7 +3741,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         else if (ui.detail==="stats-form") content=statsForm();
         else if (ui.detail==="resources") content=resourcesPage();
         else if (ui.detail==="ideas") content=ideasPage();
-        else if (ui.detail==="materials") content=materialsPage();
+        else if (ui.detail==="materials") { ui.detail="ideas"; content=ideasPage(); }
         else if (ui.detail==="idea-editor") content=ideaEditorPage();
         else if (ui.detail==="idea-view") content=ideaViewPage();
         else if (ui.detail==="ai-material") content=aiMaterialPage();
@@ -3982,9 +4023,10 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         else if (ui.detail==="library-group") ui.detail="library";
         else if (ui.detail==="library") ui.detail=ui.libraryBack==="ideas"?"ideas":"resources";
         else if (ui.detail==="ai-material") ui.detail="idea-view";
-        else if (ui.detail==="idea-editor" || ui.detail==="idea-view") ui.detail="materials";
+        else if (ui.detail==="idea-editor") ui.detail="ideas";
+        else if (ui.detail==="idea-view") ui.detail="ideas";
         else if (ui.detail==="ideas") ui.detail="resources";
-        else if (ui.detail==="materials") ui.detail="resources";
+        else if (ui.detail==="materials") ui.detail="ideas";
         else if (ui.detail==="case-editor") { ui.detail="cases"; ui.caseDraft=null; ui.caseId=""; }
         else if (ui.detail==="case-view") { ui.detail="cases"; ui.caseId=""; }
         else if (ui.detail==="cases") ui.detail="resources";
@@ -4390,14 +4432,15 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         return;
       }
       else if (action==="idea-open") {
-        if (!getData().ideas.some(idea=>idea.id===value)) return;
-        ui.ideaId=value; ui.detail="idea-view";
+        const idea=getData().ideas.find(item=>item.id===value);
+        if (!idea) return;
+        ui.ideaType=idea.type; ui.ideaId=value; ui.detail="idea-view";
       }
       else if (action==="idea-delete") {
         if (ui.ideaDraft) { window.alert("请先保存当前素材，或返回后放弃编辑。"); return; }
         const idea=getData().ideas.find(item=>item.id===value);
         if (!idea || !window.confirm("确定删除这条素材？此操作无法撤销。")) return;
-        getData().ideas=getData().ideas.filter(item=>item.id!==value); ui.ideaId=""; ui.detail="materials"; save();
+        getData().ideas=getData().ideas.filter(item=>item.id!==value); ui.ideaType=idea.type; ui.ideaId=""; ui.detail="ideas"; save();
       }
       else if (action==="advance") {
         const d=getData(), stage=d.stage;
