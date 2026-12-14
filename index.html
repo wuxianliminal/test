@@ -361,7 +361,10 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     "use strict";
     const key = "acb-night-terminal-prototype-v1";
     const aiStorageKey = "acb-ai-settings-v1";
-    const ui = { screen: "welcome", tab: "today", detail: "", place: "", message: "", chatDrafts:{}, result: "", sceneNotice:"", feedbackArea:"", noteResult:"", error: "", storageWarning: "", aiDraft:null, aiStatus:"", aiTesting:false, backTab:"today", personId:"", personBack:"people", personDialogBack:"", staffId:"", staffBack:"people", staffDialogBack:"scene", workRecordIndex:-1, workRecordReturn:null, ideaDraft:null, ideaId:"", ideaType:"random", ideaGenerating:false, ideaGeneration:0, ideaError:"", caseDraft:null, caseId:"", caseType:"random", caseGenerating:false, caseGeneration:0, caseError:"", startDraft:null, libraryBack:"archive", libraryGroup:"", libraryNumber:"", taskReturn:null, mapTarget:"", mapArea:"", mapOverview:true, rosterId:"", rosterDepartment:"", worldEntryId:"" };
+    const aiSchema = "acb.ai.v1";
+    const aiTaskActions = ["travel","inspect","compare","talk","report","wait"];
+    const aiMaterialCategories = ["character","place","object","clue","event"];
+    const ui = { screen: "welcome", tab: "today", detail: "", place: "", message: "", chatDrafts:{}, result: "", sceneNotice:"", feedbackArea:"", noteResult:"", error: "", storageWarning: "", aiDraft:null, aiStatus:"", aiTesting:false, aiImportText:"", aiImportStatus:"", backTab:"today", personId:"", personBack:"people", personDialogBack:"", staffId:"", staffBack:"people", staffDialogBack:"scene", workRecordIndex:-1, workRecordReturn:null, ideaDraft:null, ideaId:"", ideaType:"random", ideaGenerating:false, ideaGeneration:0, ideaError:"", caseDraft:null, caseId:"", caseType:"random", caseGenerating:false, caseGeneration:0, caseError:"", startDraft:null, libraryBack:"archive", libraryGroup:"", libraryNumber:"", taskReturn:null, mapTarget:"", mapArea:"", mapOverview:true, rosterId:"", rosterDepartment:"", worldEntryId:"" };
     const places = {
       lounge:{name:"行动部办公室",kind:"行动部",description:"没有出勤或简报时，队员在这里处理巡逻记录、任务报告和日常安排；每个人都有自己的工位。",people:["值班指派员 · 正在核对巡逻安排"]},
       training:{name:"训练场",kind:"行动部",description:"训练区里传来短促的脚步声，基地武装教官正在带队员进行日常练习。",people:["训练教官 · 正在指导新人","新人队员 · 正在参加训练"]},
@@ -1595,6 +1598,174 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         caseRecordFields.every(field=>typeof record[field]==="string") &&
         !!record.title.trim() && !!record.eventType.trim() && !!record.priority.trim();
     }
+    function validAiPayload(type,payload) {
+      if (!payload || typeof payload!=="object") return false;
+      if (type==="dialogue_reply") {
+        return typeof payload.speaker_id==="string" && payload.speaker_id.length<=100 &&
+          typeof payload.reply==="string" && payload.reply.trim().length>0 && payload.reply.length<=1200 &&
+          ["neutral","calm","concerned","urgent","hesitant"].includes(payload.tone) &&
+          ["supported","uncertain"].includes(payload.knowledge_status);
+      }
+      if (type==="task_draft") {
+        if (!Object.hasOwn(careerTemplates,payload.career_template_id) ||
+            !["routine","urgent","field","submersion"].includes(payload.work_type) ||
+            payload.work_type==="urgent" && !careerTemplates[payload.career_template_id].urgent ||
+            payload.work_type==="field" && !careerTemplates[payload.career_template_id].fieldWork ||
+            payload.work_type==="submersion" && payload.career_template_id!=="transgressor" ||
+            typeof payload.title!=="string" || !payload.title.trim() || payload.title.length>120 ||
+            typeof payload.brief!=="string" || !payload.brief.trim() || payload.brief.length>1200 ||
+            typeof payload.completion!=="string" || payload.completion.length>600 ||
+            !Array.isArray(payload.phases) || payload.phases.length<1 || payload.phases.length>8) return false;
+        const steps=[], ids=new Set();
+        for (const phase of payload.phases) {
+          if (!phase || typeof phase.id!=="string" || !phase.id.trim() || ids.has(phase.id) ||
+              typeof phase.title!=="string" || !phase.title.trim() || phase.title.length>120 ||
+              typeof phase.brief!=="string" || phase.brief.length>600 ||
+              !Array.isArray(phase.steps) || phase.steps.length<1 || phase.steps.length>8) return false;
+          ids.add(phase.id);
+          for (const step of phase.steps) {
+            if (!step || typeof step.id!=="string" || !step.id.trim() || ids.has(step.id) ||
+                !aiTaskActions.includes(step.action) || !places[step.location_id] ||
+                typeof step.title!=="string" || !step.title.trim() || step.title.length>120 ||
+                typeof step.instruction!=="string" || !step.instruction.trim() || step.instruction.length>600 ||
+                step.result!==undefined && (typeof step.result!=="string" || step.result.length>600)) return false;
+            ids.add(step.id); steps.push(step);
+          }
+        }
+        if (steps.length>24) return false;
+        const stepIndex=new Map(steps.map((step,index)=>[step.id,index]));
+        return steps.every((step,index)=>{
+          const transitions=[];
+          if (step.next_step_id!==undefined) transitions.push(step.next_step_id);
+          if (step.choices!==undefined) {
+            if (!Array.isArray(step.choices) || step.choices.length<2 || step.choices.length>4) return false;
+            const choiceIds=new Set();
+            for (const choice of step.choices) {
+              if (!choice || typeof choice.id!=="string" || !choice.id.trim() || choiceIds.has(choice.id) ||
+                  typeof choice.label!=="string" || !choice.label.trim() || choice.label.length>200 ||
+                  typeof choice.next_step_id!=="string") return false;
+              choiceIds.add(choice.id); transitions.push(choice.next_step_id);
+            }
+          }
+          return transitions.every(next=>next==="complete" || stepIndex.has(next) && stepIndex.get(next)>index);
+        });
+      }
+      if (type==="material_detail") {
+        return typeof payload.title==="string" && !!payload.title.trim() && payload.title.length<=120 &&
+          aiMaterialCategories.includes(payload.category) && Array.isArray(payload.fields) &&
+          payload.fields.length>0 && payload.fields.length<=12 &&
+          payload.fields.every(field=>field && typeof field.name==="string" && !!field.name.trim() &&
+            field.name.length<=100 && typeof field.value==="string" && field.value.length<=1200);
+      }
+      return false;
+    }
+    function validAiImport(item) {
+      return item && typeof item.id==="string" && typeof item.importedAt==="string" &&
+        ["dialogue_reply","task_draft","material_detail"].includes(item.type) &&
+        Array.isArray(item.context_refs) && item.context_refs.length<=8 &&
+        item.context_refs.every(ref=>typeof ref==="string" && ref.length<=100) && validAiPayload(item.type,item.payload);
+    }
+    function parseAiResponse(raw,d) {
+      let response;
+      try { response=JSON.parse(raw); }
+      catch (_) { throw new Error("这段内容不是有效的 JSON。请重新复制完整文本。"); }
+      if (!response || response.schema!==aiSchema || !["dialogue_reply","task_draft","material_detail"].includes(response.type)) {
+        throw new Error("格式版本或内容类型不正确。请载入示例格式后再试。");
+      }
+      if (!Array.isArray(response.context_refs) || response.context_refs.length>8 ||
+          response.context_refs.some(ref=>typeof ref!=="string" || ref.length>100 || !d.worldEntries.some(entry=>entry.id===ref))) {
+        throw new Error("引用的世界观词条不存在。请检查 context_refs 里的词条编号。");
+      }
+      if (!validAiPayload(response.type,response.payload)) throw new Error("内容字段不完整，或包含游戏暂不支持的步骤。");
+      if (response.type==="dialogue_reply" &&
+          !staff[response.payload.speaker_id] && !d.people.some(person=>person.id===response.payload.speaker_id)) {
+        throw new Error("回复角色不存在。speaker_id 必须填写已登记角色编号。");
+      }
+      if (response.type==="task_draft" && response.payload.career_template_id!==d.profile.careerId) {
+        throw new Error("任务职业与当前角色不一致。请先按当前职业生成任务。");
+      }
+      return {schema:aiSchema,type:response.type,context_refs:Array.from(new Set(response.context_refs)),payload:response.payload};
+    }
+    function aiSample(type) {
+      const samples={
+        dialogue_reply:{
+          schema:aiSchema,type:"dialogue_reply",context_refs:["lore-162","lore-186"],
+          payload:{speaker_id:"shen",tone:"concerned",knowledge_status:"supported",reply:"我先把原始记录和转述分开核对；没有核实前，不把推测写成结论。"}
+        },
+        task_draft:{
+          schema:aiSchema,type:"task_draft",context_refs:["lore-162","lore-186"],
+          payload:{
+            career_template_id:"intelligence",work_type:"routine",
+            title:"复核监控记录",brief:"核对异常记录的来源和时间，再决定是否需要上报。未经核实的推测不能写成结论。",
+            phases:[
+              {id:"verify",title:"核对记录来源",brief:"先确认信息来自原始监控还是他人转述。",steps:[
+                {id:"read-note",action:"inspect",location_id:"info",title:"查看交接备注",instruction:"区分已经确认的信息与尚未核实的推测。",result:"已标出需要核对的原始记录。"},
+                {id:"compare-record",action:"compare",location_id:"monitoring",title:"比对原始记录",instruction:"与线上成员核对时间戳和现实值；不要只凭单一数值判断异常。",choices:[
+                  {id:"within-range",label:"数值接近正常范围，继续核对时间戳",next_step_id:"report"},
+                  {id:"incomplete",label:"记录缺项，标记为待复查",next_step_id:"report"}
+                ]}
+              ]},
+              {id:"handoff",title:"整理并交接",brief:"保留来源和判断依据，避免把推测写成事实。",steps:[
+                {id:"report",action:"report",location_id:"info",title:"提交核验结果",instruction:"向情报部值班席提交核对结果，并说明哪些内容仍待确认。",result:"核验记录已整理完成。"}
+              ]}
+            ],
+            completion:"完成来源核对并提交带有依据的简报。"
+          }
+        },
+        material_detail:{
+          schema:aiSchema,type:"material_detail",context_refs:["lore-162","lore-186"],
+          payload:{title:"监控记录中的短暂波动",category:"clue",fields:[
+            {name:"已知现象",value:"一段监控记录出现短暂的现实值波动。"},
+            {name:"需要核实",value:"原始时间戳、设备状态，以及记录是否为转述。"},
+            {name:"限制",value:"单次读数不能单独证明发生了异常事件。"}
+          ]}
+        }
+      };
+      return samples[type]?JSON.stringify(samples[type],null,2):"";
+    }
+    function aiImportCard(item,d) {
+      const refs=item.context_refs.map(id=>d.worldEntries.find(entry=>entry.id===id)).filter(Boolean);
+      const refText=refs.length?'<p class="footnote">参考词条：'+refs.map(entry=>esc(entry.title)).join("、")+'</p>':'';
+      const remove='<button class="back" type="button" data-action="ai-import-delete" data-value="'+esc(item.id)+'">删除测试项</button>';
+      if (item.type==="dialogue_reply") {
+        const person=staff[item.payload.speaker_id]||d.people.find(entry=>entry.id===item.payload.speaker_id);
+        const tones={neutral:"平静",calm:"冷静",concerned:"担心",urgent:"急切",hesitant:"犹豫"};
+        return '<section class="section"><div class="section-head"><h2>对话回复 · '+esc(person?person.name:"未知角色")+'</h2>'+remove+'</div><div class="scene"><p>'+esc(item.payload.reply)+'</p><p class="minor">语气：'+tones[item.payload.tone]+' · '+(item.payload.knowledge_status==="supported"?"有依据":"信息不足，需核实")+'</p>'+refText+'</div></section>';
+      }
+      if (item.type==="task_draft") {
+        const career=careerTemplates[item.payload.career_template_id], workTypes={routine:"日常",urgent:"紧急",field:"外勤",submersion:"下沉作业"};
+        const phases=item.payload.phases.map(phase=>'<div class="timeline-item"><strong>'+esc(phase.title)+'</strong><p>'+esc(phase.brief)+'</p>'+phase.steps.map(step=>'<div class="record-field"><dt>'+esc(step.title)+' · '+esc(places[step.location_id].name)+'</dt><dd>'+esc(step.instruction)+(step.choices?'<br>选择：'+step.choices.map(choice=>esc(choice.label)+" → "+esc(choice.next_step_id)).join(" / "):"")+'</dd></div>').join("")+'</div>').join("");
+        return '<section class="section"><div class="section-head"><h2>任务流程草稿</h2>'+remove+'</div><div class="scene"><h3>'+esc(item.payload.title)+'</h3><p>'+esc(item.payload.brief)+'</p><p class="minor">'+esc(career.name)+' · '+workTypes[item.payload.work_type]+'</p><p class="minor">完成条件：'+esc(item.payload.completion)+'</p>'+refText+'</div><div class="timeline">'+phases+'</div><p class="footnote">这是结构导入预览，尚未加入实际任务系统。</p></section>';
+      }
+      const categories={character:"角色",place:"地点",object:"物件",clue:"线索",event:"事件"};
+      return '<section class="section"><div class="section-head"><h2>素材细化草稿</h2>'+remove+'</div><div class="scene"><h3>'+esc(item.payload.title)+'</h3><p class="minor">类别：'+categories[item.payload.category]+'</p>'+item.payload.fields.map(field=>'<div class="record-field"><dt>'+esc(field.name)+'</dt><dd>'+esc(field.value)+'</dd></div>').join("")+refText+'</div></section>';
+    }
+    function importAiResponse() {
+      const d=getData(), previous=d.aiImports.slice();
+      try {
+        const input=document.getElementById("ai-import-text");
+        ui.aiImportText=input?input.value:ui.aiImportText;
+        const response=parseAiResponse(ui.aiImportText,d);
+        d.aiImports.push(Object.assign({id:makeId(),importedAt:new Date().toISOString()},response));
+        d.aiImports=d.aiImports.slice(-10);
+        save();
+        if (ui.storageWarning) {
+          d.aiImports=previous; ui.aiImportStatus="格式识别成功，但保存失败；请检查浏览器存储空间。";
+        } else ui.aiImportStatus="格式正确，已导入测试区。";
+      } catch (error) {
+        ui.aiImportStatus=error.message;
+      }
+      render();
+    }
+    function deleteAiImport(id) {
+      const d=getData(), previous=d.aiImports, next=previous.filter(item=>item.id!==id);
+      if (next.length===previous.length) return;
+      d.aiImports=next; save();
+      if (ui.storageWarning) {
+        d.aiImports=previous; ui.aiImportStatus="删除失败；请检查浏览器存储空间。";
+      } else ui.aiImportStatus="测试项已删除。";
+      render();
+    }
     function notify(d,id,from,channel,text) {
       d.messages.push({id:id,from:from,channel:channel,time:clockText(d.work.clock),text:text});
     }
@@ -2115,7 +2286,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
     function freshData(profile) {
       applyCareerProfile(profile);
       return {
-        version:1, profile:Object.assign({},profile), world:"", worldEntries:defaultWorldEntries.map(entry=>Object.assign({},entry)), worldRevision:2, worldReview:[], stage:0, location:careerTemplates[profile.careerId].location, people:presetPersonnel.map(preparedPresetPerson), presetPersonnelVersion:5, ideas:[], cases:[], sceneLog:[], work:freshWork(),
+        version:1, profile:Object.assign({},profile), world:"", worldEntries:defaultWorldEntries.map(entry=>Object.assign({},entry)), worldRevision:2, worldReview:[], stage:0, location:careerTemplates[profile.careerId].location, people:presetPersonnel.map(preparedPresetPerson), presetPersonnelVersion:5, ideas:[], cases:[], aiImports:[], sceneLog:[], work:freshWork(),
         read:{}, entries:[], messages:[
           { id:"m1", thread:"group:duty", from:"值班指派员", channel:"情报部 · 值班群", time:"20:00", text:"夜班交接已开始。先核对监控室转来的线索来源和时间，再决定是否需要联系线人或调阅旧案。" },
           { id:"m2", from:"线上成员", channel:"情报部 · 工作交接", time:"20:05", text:"工位上放着一份待核实记录；原始监控副本仍由监控室保管，未确认部分我已单独标出。" }
@@ -2134,6 +2305,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         if (data.people === undefined) data.people=[];
         if (data.ideas === undefined) data.ideas=[];
         if (data.cases === undefined) data.cases=[];
+        if (data.aiImports === undefined) data.aiImports=[];
         if (data.sceneLog === undefined) data.sceneLog=[];
         if (data.presetPersonnelVersion===undefined) data.presetPersonnelVersion=0;
         if (![0,1,2,3,4,5].includes(data.presetPersonnelVersion)) throw new Error("预设人员版本不受支持");
@@ -2271,7 +2443,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
             (message.thread!==undefined && typeof message.thread!=="string") ||
             (message.threadName!==undefined && typeof message.threadName!=="string") ||
             (message.mine!==undefined && typeof message.mine!=="boolean")) ||
-            !Array.isArray(data.people) || !Array.isArray(data.ideas) || !Array.isArray(data.sceneLog) ||
+            !Array.isArray(data.people) || !Array.isArray(data.ideas) || !Array.isArray(data.aiImports) || data.aiImports.some(item=>!validAiImport(item)) || !Array.isArray(data.sceneLog) ||
             !validStats(data.profile.statValues) ||
             data.people.some(person=>!person || typeof person.id!=="string" || typeof person.name!=="string" || !validStats(person.statValues)) ||
             data.ideas.some(idea=>!idea || typeof idea.id!=="string" || typeof idea.title!=="string" || typeof idea.content!=="string" || !Object.hasOwn(ideaTypes,idea.type)) ||
@@ -2881,6 +3053,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       const keyDraft=Object.hasOwn(draft,"apiKey")?draft.apiKey:"";
       const hasKey=!!keyDraft||!!saved.apiKey;
       const status=ui.aiStatus||saved.error;
+      const imported=getData().aiImports.slice().reverse();
       return back("档案与工具")+'<p class="eyebrow">AI / API CONNECTION</p><h1>AI 接口设置</h1><p class="sub">连接 DeepSeek 或其他 OpenAI 兼容服务。</p>'+
         '<form id="ai-settings-form"><section class="section"><div class="field"><label for="ai-endpoint">API 地址</label><input id="ai-endpoint" name="endpoint" type="url" required value="'+esc(endpoint)+'" autocomplete="url"></div>'+
         '<div class="field"><label for="ai-model">模型名称</label><input id="ai-model" name="model" required value="'+esc(model)+'" autocomplete="off"></div>'+
@@ -2888,7 +3061,15 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         '<div class="action-group"><button class="button" type="button" data-action="ai-save">保存设置</button><button class="button primary" type="button" data-action="ai-test"'+(ui.aiTesting?' disabled':'')+'>'+(ui.aiTesting?"正在测试…":"测试连接")+'</button>'+(hasKey?'<button class="button ghost" type="button" data-action="ai-clear">清除密钥</button>':'')+'</div>'+
         (status?'<p class="feedback" role="status">'+esc(status)+'</p>':'')+
         '<p class="footnote">密钥仅保存在当前浏览器本地，不会写入游戏存档或公开网页；本地存储未加密，请勿在公用设备上使用。测试会向服务发送一条简短请求。</p>'+
-        '<p class="footnote">浏览器直连需要联网；如果服务不允许跨域访问，测试可能失败，需要改用后端代理。</p></section></form>';
+        '<p class="footnote">浏览器直连需要联网；如果服务不允许跨域访问，测试可能失败，需要改用后端代理。</p></section></form>'+
+        '<section class="section"><div class="section-head"><h2>AI 内容格式测试</h2></div><p class="sub">设计目标：生成时提供世界观、当前进度、最近对话和相关词条；AI 只返回约定字段。</p>'+
+        '<details class="scene-extras"><summary>格式规则</summary><p>请求给 AI：世界观摘要、当前职业/进度/地点/工作、最近几句对话，以及相关词条的编号和正文；只发送当前需要的内容。</p><p>AI 返回统一外壳：schema、type、context_refs、payload。对话需标记依据是否充分；任务含职业、分阶段步骤和可选分支，操作与地点必须使用游戏已有编号。</p><p>信息不足时应标记“需核实”，不能自行补设定；导入器会检查格式和词条编号。</p></details>'+
+        '<div class="action-group"><button class="button" type="button" data-action="ai-load-sample" data-value="dialogue_reply">载入对话示例</button><button class="button" type="button" data-action="ai-load-sample" data-value="task_draft">载入任务示例</button><button class="button" type="button" data-action="ai-load-sample" data-value="material_detail">载入素材示例</button></div>'+
+        '<div class="field"><label for="ai-import-text">AI 返回的 JSON 文本</label><textarea id="ai-import-text" rows="12" maxlength="20000" spellcheck="false" placeholder="载入示例，或粘贴符合格式的 AI 返回内容">'+esc(ui.aiImportText)+'</textarea></div>'+
+        '<button class="button primary wide" type="button" data-action="ai-import">解析并导入测试区</button>'+
+        (ui.aiImportStatus?'<p class="feedback" role="status">'+esc(ui.aiImportStatus)+'</p>':'')+
+        '<p class="footnote">这里用于验证格式和自动读取；导入的任务、对话和素材是测试草稿，不会启动实际任务或替角色发言。</p></section>'+
+        (imported.length?'<section class="section"><div class="section-head"><h2>已导入的测试草稿</h2><button class="back" type="button" data-action="ai-import-clear">清空</button></div>'+imported.map(item=>aiImportCard(item,getData())).join("")+'</section>':'');
     }
     function resourcesPage() {
       return back("档案")+'<p class="eyebrow">MATERIALS / 素材库</p><h1>素材库</h1><section class="section"><div class="list">'+
@@ -3208,7 +3389,7 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
         '<button class="button primary" type="submit">保存词条</button></form>';
     }
     function about() {
-      return back("档案") + '<p class="eyebrow">ABOUT / 试玩说明</p><h1>关于试玩</h1><section class="section"><div class="scene"><p>这是基于 SugarCube 的手机端框架。角色、地点、消息与任务为预设示例。</p><p>员工档案、世界观记录和试玩进度保存在当前浏览器。清理浏览器数据、更换设备或浏览器后可能无法找回。</p><p>AI 接口目前仅用于测试连接；点击测试后，请求会发送到你设置的服务。</p></div></section>';
+      return back("档案") + '<p class="eyebrow">ABOUT / 试玩说明</p><h1>关于试玩</h1><section class="section"><div class="scene"><p>这是基于 SugarCube 的手机端框架。角色、地点、消息与任务为预设示例。</p><p>员工档案、世界观记录和试玩进度保存在当前浏览器。清理浏览器数据、更换设备或浏览器后可能无法找回。</p><p>AI 接口可测试连接和导入格式样例；尚未用于实际任务、对话或素材生成。</p></div></section>';
     }
     function render() {
       const root=document.getElementById("acb-app");
@@ -3394,6 +3575,19 @@ html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug
       if (action==="ai-save") { saveAiSettings(); return; }
       if (action==="ai-test") { testAiConnection(); return; }
       if (action==="ai-clear") { clearAiKey(); return; }
+      if (action==="ai-load-sample") {
+        ui.aiImportText=aiSample(value); ui.aiImportStatus=""; render(); return;
+      }
+      if (action==="ai-import") { importAiResponse(); return; }
+      if (action==="ai-import-delete") { deleteAiImport(value); return; }
+      if (action==="ai-import-clear") {
+        const d=getData(), previous=d.aiImports;
+        d.aiImports=[]; save();
+        if (ui.storageWarning) {
+          d.aiImports=previous; ui.aiImportStatus="清空失败；请检查浏览器存储空间。";
+        } else ui.aiImportStatus="测试项已清空。";
+        render(); return;
+      }
       if (action==="dialog-close") { const dialog=button.closest("dialog"); if (dialog) dialog.close(); return; }
       if (action==="roster-day") {
         const d=getData(), day=Number(button.dataset.day);
